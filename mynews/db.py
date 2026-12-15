@@ -163,6 +163,47 @@ MIGRATIONS = [
         checked_at   TEXT
     );
     """,
+    # 3 — phase 3: the idea engine
+    """
+    CREATE TABLE ideas (
+        id           INTEGER PRIMARY KEY,
+        title        TEXT NOT NULL,
+        pitch        TEXT NOT NULL,
+        problem      TEXT NOT NULL DEFAULT '',
+        who          TEXT NOT NULL DEFAULT '',
+        why_now      TEXT NOT NULL DEFAULT '',
+        build        TEXT NOT NULL DEFAULT '',
+        first_slice  TEXT NOT NULL DEFAULT '',
+        twist        TEXT NOT NULL DEFAULT '',
+        lens         TEXT NOT NULL DEFAULT '',
+        obviousness  INTEGER NOT NULL DEFAULT 50,
+        queries      TEXT NOT NULL DEFAULT '[]',
+        status       TEXT NOT NULL DEFAULT 'spark',
+        kill_reason  TEXT NOT NULL DEFAULT '',
+        created_at   TEXT NOT NULL,
+        updated_at   TEXT NOT NULL,
+        searched_at  TEXT,
+        judged_at    TEXT,
+        surfaced_on  TEXT,
+        candidates   TEXT NOT NULL DEFAULT '[]',
+        search_log   TEXT NOT NULL DEFAULT '[]',
+        crowdedness  TEXT NOT NULL DEFAULT '',
+        neighbours   TEXT NOT NULL DEFAULT '[]',
+        scores       TEXT NOT NULL DEFAULT '{}',
+        gates        TEXT NOT NULL DEFAULT '[]',
+        objection    TEXT NOT NULL DEFAULT '',
+        cheapest_test TEXT NOT NULL DEFAULT '',
+        fit          REAL,
+        vec          BLOB
+    );
+    CREATE INDEX ideas_status ON ideas (status, id);
+
+    CREATE TABLE idea_stories (
+        idea_id  INTEGER NOT NULL REFERENCES ideas (id),
+        story_id INTEGER NOT NULL REFERENCES stories (id),
+        PRIMARY KEY (idea_id, story_id)
+    );
+    """,
 ]
 
 

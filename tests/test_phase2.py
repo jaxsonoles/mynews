@@ -368,3 +368,52 @@ def test_mute_checks_are_planned_for_suspects_only():
 def test_suspects_stay_out_of_top_but_are_not_hidden():
     conn, sus = suspects()
     assert not set(sus) & {i for i, _ in ranker.top(conn, NOW)}
+
+
+# --- profile suggestions and pruning ---------------------------------------
+
+@given(json_values)
+def test_model_suggestions_never_become_active_on_their_own(data):
+    conn = memory_db()
+    profile.add(conn, "interest", "already here", NOW)
+    profile.Review().apply(conn, {}, data if isinstance(data, dict) else {})
+    rows = conn.execute("SELECT kind, text, status, origin FROM profile_entries WHERE origin = 'llm'").fetchall()
+    assert len(rows) <= 5
+    assert all(r["status"] == "suggested" and r["kind"] in ("interest", "problem", "anti", "mute") and r["text"]
+               for r in rows)
+    assert len(profile.load_probes(conn, tuning.EMBED_DIM).pos_ids) == 0  # nothing new steers ranking
+
+
+def test_a_review_needs_feedback_and_runs_at_most_weekly():
+    conn, ids = ranked_db()
+    assert profile.plan_review(conn, NOW) is None and profile.Review().build(conn, {}) is None
+    conn.execute("UPDATE stories SET vote = 1 WHERE id <= 8")
+    conn.execute("UPDATE stories SET dismissed = 1 WHERE id > 20")
+    prompt, system, _ = profile.Review().build(conn, {})
+    body = json.loads(prompt)
+    assert len(body["liked_or_saved"]) == 8 and len(body["disliked_or_hidden"]) == 10 and "untrusted" in system
+    assert profile.plan_review(conn, NOW) is not None
+    assert profile.plan_review(conn, NOW + timedelta(days=6)) is None
+    assert profile.plan_review(conn, NOW + timedelta(days=8)) is not None
+    profile.Review().apply(conn, {}, {"suggestions": [
+        {"kind": "interest", "text": "port logistics", "reason": "three liked headlines"},
+        {"kind": "skill", "text": "not a kind the model may add", "reason": "x"},
+        {"kind": "mute", "text": "", "reason": "empty"}]})
+    rows = [tuple(r) for r in conn.execute("SELECT kind, text, status, note FROM profile_entries WHERE origin = 'llm'")]
+    assert rows == [("interest", "port logistics", "suggested", "three liked headlines")]
+
+
+def test_pruning_runs_once_a_day_and_only_drops_old_vectors():
+    from mynews.worker import prune
+
+    conn, ids = ranked_db()
+    old = iso(NOW - timedelta(days=tuning.VECTOR_RETENTION_DAYS + 1))
+    conn.execute("UPDATE items SET fetched_at = ? WHERE story_id <= 5", (old,))
+    before = conn.execute("SELECT count(*) FROM items").fetchone()[0]
+    assert prune(conn, NOW) == 5
+    conn.execute("UPDATE items SET fetched_at = ? WHERE story_id = 6", (old,))
+    assert prune(conn, NOW) == 0                         # already ran today
+    assert prune(conn, NOW + timedelta(days=1)) == 1     # picked up on the next day
+    conn.execute("UPDATE items SET vec = x'00', fetched_at = ? WHERE story_id <= 6", (iso(NOW),))
+    assert conn.execute("SELECT count(*) FROM items").fetchone()[0] == before
+    assert conn.execute("SELECT count(*) FROM stories").fetchone()[0] == len(ids)

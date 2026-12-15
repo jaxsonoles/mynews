@@ -248,3 +248,13 @@ def test_unknown_models_have_no_budget():
 def test_an_oversized_prompt_is_refused_before_spawning():
     with pytest.raises(BrainError):
         brain.call("x" * (brain.MAX_PROMPT_CHARS + 1), "s", {}, "haiku")
+
+
+@given(json_values, st.integers(0, 12))
+def test_as_index_never_points_outside_the_list_and_never_clamps(value, length):
+    out = brain.as_index(value, length)
+    assert out == -1 or (0 <= out < length and out == value and not isinstance(value, bool))
+
+
+def test_as_index_examples():
+    assert [brain.as_index(v, 3) for v in (0, 2, 3, -1, 99, True, "1", 1.0, None)] == [0, 2, -1, -1, -1, -1, -1, -1, -1]

@@ -299,3 +299,61 @@ def test_top_is_empty_until_stories_are_ranked_and_then_serves_them():
     conn.commit()
     top = client.get("/api/top").json()["stories"]
     assert {s["id"] for s in top} == {1, 2, 3} and all(s["slot"] for s in top)
+
+
+# --- ideas -----------------------------------------------------------------
+
+def with_ideas(n=5):
+    client = make([(1, "ai"), (2, "world")])
+    conn = open_db(client.tmp.name + "/t.db")
+    ts = iso(NOW)
+    for i in range(1, n + 1):
+        conn.execute("INSERT INTO ideas (title, pitch, created_at, updated_at, fit, search_log, candidates) "
+                     "VALUES (?, 'A pitch.', ?, ?, ?, ?, ?)",
+                     (f"Idea {i}", ts, ts, float(i), '[{"source": "GitHub", "ok": true}, {"source": "npm", "ok": false}]',
+                      '[{"title": "x"}]'))
+        conn.execute("INSERT INTO idea_stories (idea_id, story_id) VALUES (?, 1)", (i,))
+    conn.execute("UPDATE ideas SET surfaced_on = '2026-12-15' WHERE id = 2")
+    conn.commit()
+    return client
+
+
+def test_ideas_list_surfaced_first_then_by_fit_with_their_search_record():
+    body = with_ideas().get("/api/ideas").json()
+    assert [i["id"] for i in body["ideas"]] == [2, 5, 4, 3, 1]
+    first = body["ideas"][0]
+    assert first["searches"] == {"run": 2, "failed": 1, "sources": ["GitHub", "npm"], "results": 1}
+    assert first["stories"] == [{"id": 1, "title": "Story 1 about tariffs", "url": "https://ex.com/1"}]
+    assert body["limits"] == {"sparks_per_day": 3, "validating": 3}
+
+
+def test_idea_status_changes_obey_the_lifecycle_rules():
+    client = with_ideas()
+    for i in (1, 2, 3):
+        assert client.patch(f"/api/ideas/{i}", json={"status": "validating"}).status_code == 200
+    r = client.patch("/api/ideas/4", json={"status": "validating"})
+    assert r.status_code == 409 and "already validating" in r.json()["detail"]
+    assert client.patch("/api/ideas/4", json={"status": "killed"}).status_code == 409
+    assert client.patch("/api/ideas/4", json={"status": "killed", "reason": "exists already"}).status_code == 200
+    assert client.patch("/api/ideas/4", json={"status": "dreaming"}).status_code == 422
+    assert client.patch("/api/ideas/99", json={"status": "parked"}).status_code == 404
+    killed = next(i for i in client.get("/api/ideas").json()["ideas"] if i["id"] == 4)
+    assert (killed["status"], killed["kill_reason"]) == ("killed", "exists already")
+
+
+def test_the_brief_downloads_as_markdown():
+    client = with_ideas()
+    r = client.get("/api/ideas/2/brief.md")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/markdown")
+    assert 'filename="idea-2.md"' in r.headers["content-disposition"] and r.text.startswith("# Idea 2")
+    assert client.get("/api/ideas/99/brief.md").status_code == 404
+
+
+def test_the_signal_ledger_lists_only_visible_signal_stories():
+    client = make([(1, "ai"), (2, "world"), (3, "ai")])
+    conn = open_db(client.tmp.name + "/t.db")
+    conn.execute("UPDATE stories SET signals = '[\"cost_collapse\"]', triaged_at = ?, significance = id", (iso(NOW),))
+    conn.execute("UPDATE stories SET signals = '[]' WHERE id = 1")
+    conn.execute("UPDATE stories SET dismissed = 1 WHERE id = 3")
+    conn.commit()
+    assert [s["id"] for s in client.get("/api/signals").json()["stories"]] == [2]

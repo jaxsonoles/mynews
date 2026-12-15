@@ -1,7 +1,8 @@
-import { Bookmark, Radio, Search as SearchIcon, Star, User } from "lucide-react"
+import { Bookmark, Lightbulb, Radio, Search as SearchIcon, Star, User } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Ideas } from "@/pages/ideas"
 import { Profile } from "@/pages/profile"
 import { Recent } from "@/pages/recent"
 import { Saved } from "@/pages/saved"
@@ -11,6 +12,7 @@ import { Top } from "@/pages/top"
 const VIEWS = [
   { id: "top", label: "Top", icon: Star, page: Top },
   { id: "recent", label: "Recent", icon: Radio, page: Recent },
+  { id: "ideas", label: "Ideas", icon: Lightbulb, page: Ideas },
   { id: "saved", label: "Saved", icon: Bookmark, page: Saved },
   { id: "search", label: "Search", icon: SearchIcon, page: Search },
   { id: "profile", label: "Profile", icon: User, page: Profile },

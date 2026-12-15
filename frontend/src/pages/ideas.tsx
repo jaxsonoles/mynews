@@ -1,0 +1,111 @@
+import { useQuery } from "@tanstack/react-query"
+import { Fragment } from "react"
+
+import { IdeaCard } from "@/components/idea-card"
+import { Notice, StoryList, StoryListSkeleton } from "@/components/story-list"
+import { Separator } from "@/components/ui/separator"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { type Idea, ideasApi } from "@/lib/api"
+
+function Group({ title, hint, ideas }: { title: string; hint?: string; ideas: Idea[] }) {
+  if (ideas.length === 0) return null
+  return (
+    <section className="pt-4">
+      <h2 className="font-medium">{title}</h2>
+      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
+      {ideas.map((idea, i) => (
+        <Fragment key={idea.id}>
+          {i > 0 && <Separator />}
+          <IdeaCard idea={idea} />
+        </Fragment>
+      ))}
+    </section>
+  )
+}
+
+export function Ideas() {
+  const ideas = useQuery({ queryKey: ["ideas"], queryFn: ideasApi.list, refetchInterval: 120_000 })
+  const signals = useQuery({ queryKey: ["stories", "signals"], queryFn: ideasApi.signals })
+
+  const all = ideas.data?.ideas ?? []
+  const today = new Date().toISOString().slice(0, 10)
+  const sparks = all.filter((i) => i.status === "spark")
+  const by = (status: Idea["status"]) => all.filter((i) => i.status === status)
+
+  return (
+    <Tabs defaultValue="sparks">
+      <TabsList variant="line">
+        <TabsTrigger value="sparks">Sparks</TabsTrigger>
+        <TabsTrigger value="board">Board</TabsTrigger>
+        <TabsTrigger value="archive">Archive</TabsTrigger>
+        <TabsTrigger value="signals">Signals</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="sparks">
+        {ideas.isPending ? (
+          <StoryListSkeleton rows={3} />
+        ) : ideas.isError ? (
+          <Notice>Could not load ideas.</Notice>
+        ) : sparks.length === 0 ? (
+          <Notice>
+            No sparks yet. Ideas are generated twice a day once enough stories carry a signal, then
+            checked against what already exists.
+          </Notice>
+        ) : (
+          <>
+            <Group
+              title="Today"
+              hint={`At most ${ideas.data.limits.sparks_per_day} a day, chosen for fit and surprise.`}
+              ideas={sparks.filter((i) => i.surfaced_on === today)}
+            />
+            <Group title="Earlier" ideas={sparks.filter((i) => i.surfaced_on && i.surfaced_on !== today)} />
+            <Group
+              title="Not shortlisted"
+              hint="Generated but ranked lower, or still being checked."
+              ideas={sparks.filter((i) => !i.surfaced_on)}
+            />
+          </>
+        )}
+      </TabsContent>
+
+      <TabsContent value="board">
+        {by("thesis").length + by("validating").length + by("started").length === 0 ? (
+          <Notice>Nothing kept yet. Keep a spark to start a thesis.</Notice>
+        ) : (
+          <>
+            <Group
+              title="Validating"
+              hint={`Up to ${ideas.data?.limits.validating ?? 3} at once.`}
+              ideas={by("validating")}
+            />
+            <Group title="Theses" ideas={by("thesis")} />
+            <Group title="Started" ideas={by("started")} />
+          </>
+        )}
+      </TabsContent>
+
+      <TabsContent value="archive">
+        {by("parked").length + by("killed").length === 0 ? (
+          <Notice>Nothing parked or killed. Kill reasons are fed back so the same idea is not proposed again.</Notice>
+        ) : (
+          <>
+            <Group title="Parked" ideas={by("parked")} />
+            <Group title="Killed" ideas={by("killed")} />
+          </>
+        )}
+      </TabsContent>
+
+      <TabsContent value="signals">
+        {signals.isPending ? (
+          <StoryListSkeleton />
+        ) : signals.isError ? (
+          <Notice>Could not load signals.</Notice>
+        ) : signals.data.stories.length === 0 ? (
+          <Notice>No signals yet. They appear as the model reads the day's stories.</Notice>
+        ) : (
+          <StoryList stories={signals.data.stories} surface="signals" />
+        )}
+      </TabsContent>
+    </Tabs>
+  )
+}

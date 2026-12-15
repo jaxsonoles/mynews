@@ -127,3 +127,46 @@ export const api = {
       keepalive: true,
     }).catch(() => undefined),
 }
+
+export type IdeaStatus = "spark" | "thesis" | "validating" | "started" | "parked" | "killed"
+
+export type Idea = {
+  id: number
+  title: string
+  pitch: string
+  problem: string
+  who: string
+  why_now: string
+  build: string
+  first_slice: string
+  twist: string
+  lens: "collision" | "need" | ""
+  obviousness: number
+  status: IdeaStatus
+  kill_reason: string
+  created_at: string
+  surfaced_on: string | null
+  judged: boolean
+  crowdedness: string
+  neighbours: { kind: string; source: string; title: string; url: string; meta: string }[]
+  scores: Record<string, { score: number; evidence: string }>
+  gates: string[]
+  objection: string
+  cheapest_test: string
+  fit: number | null
+  searches: { run: number; failed: number; sources: string[]; results: number }
+  stories: { id: number; title: string; url: string | null }[]
+}
+
+export const ideasApi = {
+  list: () =>
+    request<{ ideas: Idea[]; limits: { sparks_per_day: number; validating: number } }>("/api/ideas"),
+  setStatus: async (id: number, status: IdeaStatus, reason = "") => {
+    const res = await fetch(`/api/ideas/${id}`, json("PATCH", { status, reason }))
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      throw new Error(typeof body?.detail === "string" ? body.detail : `${res.status}`)
+    }
+  },
+  signals: () => request<{ stories: Story[] }>("/api/signals"),
+}

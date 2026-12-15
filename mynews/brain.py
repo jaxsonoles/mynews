@@ -258,6 +258,14 @@ def as_int(value: Any, lo: int, hi: int, default: int) -> int:
     return max(lo, min(hi, int(value)))
 
 
+def as_index(value: Any, length: int) -> int:
+    """A valid position in a list of `length`, or -1. Unlike as_int this never clamps:
+    an out-of-range index from the model must not silently point at a real entry."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return -1
+    return value if 0 <= value < length else -1
+
+
 def as_enum(value: Any, allowed: tuple[str, ...], default: str) -> str:
     return value if isinstance(value, str) and value in allowed else default
 

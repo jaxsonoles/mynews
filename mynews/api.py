@@ -8,10 +8,10 @@ from typing import Iterator
 from urllib.parse import quote_plus
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import brain, explain, merge, profile, ranker, trust, tuning
+from . import brain, explain, ideas, merge, profile, ranker, trust, tuning
 from .config import Config, load
 from .db import connect, open_db
 from .timeutil import iso, now as utcnow
@@ -41,6 +41,11 @@ class ProfilePatch(BaseModel):
     text: str | None = Field(default=None, min_length=1, max_length=profile.MAX_TEXT)
     weight: float | None = Field(default=None, ge=0.0, le=2.0)
     status: str | None = Field(default=None, pattern="^(active|dismissed)$")
+
+
+class IdeaPatch(BaseModel):
+    status: str = Field(pattern="^(" + "|".join(ideas.STATUSES) + ")$")
+    reason: str = Field(default="", max_length=300)
 
 
 class EventIn(BaseModel):
@@ -121,6 +126,36 @@ def story_json(conn: sqlite3.Connection, s: sqlite3.Row, slot: str | None = None
 
 
 STORY = "SELECT s.*, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved FROM stories s "
+
+
+def _json_dict(text: str | None) -> dict:
+    try:
+        value = json.loads(text or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def idea_json(conn: sqlite3.Connection, r: sqlite3.Row) -> dict:
+    stories = conn.execute(
+        "SELECT s.id, s.title, (SELECT url FROM items WHERE story_id = s.id ORDER BY id LIMIT 1) AS url "
+        "FROM stories s JOIN idea_stories x ON x.story_id = s.id WHERE x.idea_id = ? ORDER BY s.id",
+        (r["id"],)).fetchall()
+    log = [e for e in _json_list(r["search_log"]) if isinstance(e, dict)]
+    return {
+        "id": r["id"], "title": r["title"], "pitch": r["pitch"], "problem": r["problem"],
+        "who": r["who"], "why_now": r["why_now"], "build": r["build"], "first_slice": r["first_slice"],
+        "twist": r["twist"], "lens": r["lens"], "obviousness": r["obviousness"], "status": r["status"],
+        "kill_reason": r["kill_reason"], "created_at": r["created_at"], "surfaced_on": r["surfaced_on"],
+        "judged": r["judged_at"] is not None, "crowdedness": r["crowdedness"],
+        "neighbours": _json_list(r["neighbours"]), "scores": _json_dict(r["scores"]),
+        "gates": _json_list(r["gates"]), "objection": r["objection"],
+        "cheapest_test": r["cheapest_test"], "fit": r["fit"],
+        "searches": {"run": len(log), "failed": sum(1 for e in log if not e.get("ok")),
+                     "sources": sorted({e.get("source") for e in log if isinstance(e.get("source"), str)}),
+                     "results": len(_json_list(r["candidates"]))},
+        "stories": [dict(s) for s in stories],
+    }
 
 
 def create_app(cfg: Config | None = None) -> FastAPI:
@@ -308,6 +343,40 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "pause_reason": brain.pause_reason(conn) if paused else "",
             "learning": json.loads(stats[0]) if stats else None,
         }
+
+    @app.get("/api/ideas")
+    def list_ideas(conn: sqlite3.Connection = Depends(db)) -> dict:
+        rows = conn.execute("SELECT * FROM ideas ORDER BY (surfaced_on IS NULL), surfaced_on DESC, "
+                            "fit DESC, id DESC LIMIT 300").fetchall()
+        return {"ideas": [idea_json(conn, r) for r in rows],
+                "limits": {"sparks_per_day": tuning.IDEA_SPARKS_PER_DAY,
+                           "validating": tuning.IDEA_VALIDATING_LIMIT}}
+
+    @app.patch("/api/ideas/{idea_id}")
+    def patch_idea(idea_id: int, body: IdeaPatch, conn: sqlite3.Connection = Depends(db)) -> dict:
+        refused = ideas.set_status(conn, idea_id, body.status, body.reason, utcnow())
+        if refused == "no such idea":
+            raise HTTPException(404, refused)
+        if refused:
+            raise HTTPException(409, refused)
+        conn.commit()
+        return {"status": body.status}
+
+    @app.get("/api/ideas/{idea_id}/brief.md", response_class=PlainTextResponse)
+    def idea_brief(idea_id: int, conn: sqlite3.Connection = Depends(db)) -> PlainTextResponse:
+        row = conn.execute("SELECT * FROM ideas WHERE id = ?", (idea_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "no such idea")
+        return PlainTextResponse(ideas.brief_markdown(conn, row), media_type="text/markdown; charset=utf-8",
+                                 headers={"Content-Disposition": f'attachment; filename="idea-{idea_id}.md"'})
+
+    @app.get("/api/signals")
+    def signals(conn: sqlite3.Connection = Depends(db)) -> dict:
+        """The signal ledger: recent stories the model tagged with an opportunity signal."""
+        rows = conn.execute(
+            STORY + f"WHERE {VISIBLE} AND s.signals != '[]' AND s.triaged_at IS NOT NULL "
+            "ORDER BY s.significance DESC, s.id DESC LIMIT 60").fetchall()
+        return {"stories": [story_json(conn, r) for r in rows]}
 
     @app.post("/api/events", status_code=204)
     def event(ev: EventIn, conn: sqlite3.Connection = Depends(db)) -> None:

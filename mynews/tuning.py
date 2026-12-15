@@ -39,6 +39,7 @@ MAX_ITEM_AGE_DAYS = 7      # feeds that publish their whole archive are cut here
 SUMMARY_MAX_CHARS = 1000
 RESOLVE_TITLES_PER_RUN = 5
 MAX_NEW_ITEMS_PER_RUN = 150   # per source per poll; the rest arrive on later polls
+VECTOR_RETENTION_DAYS = 30    # item vectors older than this are dropped nightly
 
 # Fetching.
 FETCH_CONCURRENCY = 6
@@ -92,3 +93,15 @@ TRIAGE_MIN_GAP_MINUTES = 20
 TRIAGE_DAILY_CAP = 50
 TRIAGE_WINDOW_HOURS = 36
 CONCEPTS_PER_TICK = 4
+
+# Ideas. Uncalibrated starting values.
+IDEA_STORY_WINDOW_HOURS = 60      # how far back generation looks for signals
+IDEA_MIN_SIGNAL_STORIES = 12      # do not generate from a thin day
+IDEA_STORIES_PER_CALL = 28
+IDEAS_PER_CALL = 6
+IDEA_LENS_GAP_HOURS = 5           # between two generation calls
+IDEA_DUPLICATE_COS = 0.93         # an idea this close to an existing one is dropped
+IDEA_SPARKS_PER_DAY = 3
+IDEA_VALIDATING_LIMIT = 3
+IDEA_JUDGE_BATCH = 6
+IDEA_CANDIDATES_MAX = 36

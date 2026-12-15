@@ -140,7 +140,7 @@ class LabelPairs:
         meta = json.loads(META.read_text())
         todo = payload["todo"]
         for item in brain.as_dict_list(data.get("labels"), len(todo) * 2):
-            n = brain.as_int(item.get("n"), 0, len(todo) - 1, -1)
+            n = brain.as_index(item.get("n"), len(todo))
             if n >= 0 and isinstance(item.get("same"), bool):
                 meta["labels"][todo[n]] = item["same"]
         META.write_text(json.dumps(meta, indent=0))

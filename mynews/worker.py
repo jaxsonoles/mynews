@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from . import brain, explain, merge, profile, ranker, triage, tuning
+from . import brain, explain, ideas, merge, novelty, profile, ranker, triage, tuning
 from .config import Config
 from .db import open_db
 from .embed import Embedder, FastEmbedder
@@ -129,8 +129,27 @@ async def run_once(conn: sqlite3.Connection, sources: list[Source], fetcher: Fet
     return statuses
 
 
-HANDLERS: dict[str, brain.Handler] = {"triage": triage.Triage(), "merge": merge.Judge(),
-                                       "mute_check": triage.MuteCheck()}
+def prune(conn: sqlite3.Connection, now: datetime) -> int:
+    """Once a day, drop what is no longer used: item vectors past the ranking horizon
+    and the payloads of finished model jobs. Stories, items and the ledger stay."""
+    day = iso(now)[:10]
+    done = conn.execute("SELECT value FROM kv WHERE key = 'pruned_on'").fetchone()
+    if done and done[0] == day:
+        return 0
+    old = iso(now - timedelta(days=tuning.VECTOR_RETENTION_DAYS))
+    n = conn.execute("UPDATE items SET vec = NULL WHERE vec IS NOT NULL AND fetched_at < ?", (old,)).rowcount
+    conn.execute("UPDATE llm_jobs SET payload = '{}' WHERE status != 'queued' AND created_at < ?", (old,))
+    conn.execute("DELETE FROM merge_candidates WHERE status != 'pending' AND created_at < ?", (old,))
+    conn.execute("INSERT INTO kv (key, value) VALUES ('pruned_on', ?) "
+                 "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (day,))
+    conn.commit()
+    return n
+
+
+def handlers(embedder: Embedder) -> dict[str, brain.Handler]:
+    return {"triage": triage.Triage(), "merge": merge.Judge(), "mute_check": triage.MuteCheck(),
+            "ideate": ideas.Ideate(embedder), "judge_ideas": ideas.Judge(),
+            "profile_review": profile.Review()}
 
 
 async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedder,
@@ -145,8 +164,13 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
         ("plan triage", lambda: triage.plan(conn, now)),
         ("plan merges", lambda: merge.plan(conn, now)),
         ("plan mute checks", lambda: triage.plan_mute_check(conn, now)),
+        ("prior art", lambda: novelty.search_next(conn, fetcher, now)),
+        ("plan ideas", lambda: ideas.plan_generation(conn, now)),
+        ("plan judging", lambda: ideas.plan_judging(conn, now)),
+        ("plan profile review", lambda: profile.plan_review(conn, now)),
+        ("prune", lambda: prune(conn, now)),
         # The CLI call blocks for seconds; keep it off the event loop.
-        ("model", lambda: asyncio.to_thread(brain.run_next, conn, HANDLERS, now, caller)),
+        ("model", lambda: asyncio.to_thread(brain.run_next, conn, handlers(embedder), now, caller)),
     ]
     for name, step in steps:
         try:
