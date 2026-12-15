@@ -855,3 +855,59 @@ def test_own_ideas_cannot_pile_up_or_repeat_but_a_killed_name_can_be_tried_again
     assert ideas.set_status(conn, 4, "killed", "exists already", NOW) == ""
     assert own(conn, title="Idea number 3")[0]
     assert own(conn, title="  ", what="x") == (None, "an idea needs a name and a line on what it is")
+
+
+def test_an_own_idea_kept_before_its_review_is_still_searched_and_reviewed():
+    conn = world()
+    mine, _ = own(conn)
+    assert ideas.set_status(conn, mine, "thesis", "", NOW) == ""               # Keep, straight away
+    assert asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW)) == mine
+    job = ideas.plan_judging(conn, NOW)
+    assert json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (job,)).fetchone()[0])["idea_ids"] == [mine]
+    row = judge(conn, verdict(mine), ids=[mine])[0]
+    assert row["status"] == "thesis" and row["judged_at"] and row["crowdedness"]
+    # ... but one that was parked or killed is left alone
+    other, _ = own(conn, title="Another one")
+    assert ideas.set_status(conn, other, "parked", "", NOW) == ""
+    assert asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW)) is None
+
+
+def test_keeping_a_generated_idea_releases_it_from_the_obviousness_check_and_an_old_stuck_one_blocks_nothing():
+    conn = world()
+    generate(conn, {"drafts": drafts(), "ideas": [idea(), idea(title="Second idea", pitch="A quite different pitch.")]})
+    assert [r[0] for r in conn.execute("SELECT obvious_checked FROM ideas ORDER BY id")] == [0, 0]
+    assert ideas.set_status(conn, 1, "thesis", "", NOW) == ""
+    assert conn.execute("SELECT obvious_checked FROM ideas WHERE id = 1").fetchone()[0] == 1
+    assert asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW)) == 1
+    # A row kept under the old rule (never released, so never searched) must not hold up the rest.
+    conn.execute("UPDATE ideas SET status = 'thesis', obvious_checked = 0, searched_at = NULL WHERE id = 2")
+    assert ideas.plan_judging(conn, NOW) is not None
+
+
+def test_an_own_idea_with_no_verdict_is_retried_by_entering_it_again():
+    conn = world()
+    mine, _ = own(conn)
+    asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW))
+    row = judge(conn, ids=[mine])[0]                                          # the reviewer skipped it
+    assert row["judged_at"] and row["fit"] is None and "no verdict" in row["objection"]
+    assert ideas.plan_judging(conn, NOW + timedelta(hours=2)) is None          # closed: not asked again by itself
+    again, refused = own(conn, what="Dues paid from a link in a text message.")
+    assert (again, refused) == (mine, "")
+    row = conn.execute("SELECT * FROM ideas WHERE id = ?", (mine,)).fetchone()
+    assert row["judged_at"] is None and row["searched_at"] is None and row["objection"] == ""
+    assert row["pitch"] == "Dues paid from a link in a text message." and json.loads(row["candidates"]) == []
+    assert conn.execute("SELECT count(*) FROM ideas").fetchone()[0] == 1
+    asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW))
+    row = judge(conn, verdict(mine), ids=[mine])[0]
+    assert row["fit"] is not None
+    assert own(conn) == (None, "you already have an idea with this name")      # it has its verdict now
+
+
+def test_an_own_idea_does_not_wait_for_generated_ideas_to_be_searched():
+    conn = world()
+    generate(conn, {"drafts": drafts(), "ideas": [idea()]})                    # not released, not searched
+    assert ideas.plan_judging(conn, NOW) is None
+    mine, _ = own(conn)
+    conn.execute("UPDATE ideas SET searched_at = ? WHERE id = ?", (iso(NOW), mine))
+    job = ideas.plan_judging(conn, NOW)
+    assert json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (job,)).fetchone()[0])["idea_ids"] == [mine]

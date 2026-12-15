@@ -249,7 +249,8 @@ export function IdeaCard({ idea }: { idea: Idea }) {
               </>
             ) : (
               <p className="text-muted-foreground">
-                {idea.objection ||
+                {(idea.objection &&
+                  idea.objection + (idea.lens === "own" ? " Enter it again under the same name to retry." : "")) ||
                   (idea.searched
                     ? `${idea.searches.run} index searches found ${idea.searches.results} results to go through. The reviewer, which also searches the web, runs a few times a day: on a busy day that can mean tomorrow.`
                     : "Not yet searched for existing versions or scored. The search starts within a minute or two.")}

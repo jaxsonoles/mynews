@@ -20,6 +20,11 @@ from .timeutil import iso
 PER_QUERY = 5
 
 
+# An idea is searched and reviewed while the reader still has it in play, not only while it is
+# a spark: keeping one before its review must not leave it unchecked for good.
+OPEN = "('spark', 'thesis', 'validating', 'started')"
+
+
 def _s(v) -> str:
     return v if isinstance(v, str) else ""
 
@@ -108,9 +113,9 @@ PARSERS = {"Hacker News": parse_hn, "GitHub": parse_github}
 
 async def search_next(conn: sqlite3.Connection, fetcher: Fetcher, now: datetime) -> int | None:
     """Run the searches for one idea that has not been searched yet. Returns its id."""
-    idea = conn.execute("SELECT id, queries FROM ideas WHERE searched_at IS NULL AND status = 'spark' "
+    idea = conn.execute(f"SELECT id, queries FROM ideas WHERE searched_at IS NULL AND status IN {OPEN} "
                         "AND obvious_checked = 1 "
-                        "ORDER BY id LIMIT 1").fetchone()
+                        "ORDER BY (lens != 'own'), id LIMIT 1").fetchone()   # the reader's own first
     if idea is None:
         return None
     try:
