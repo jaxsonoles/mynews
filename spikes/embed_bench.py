@@ -5,7 +5,7 @@ cluster are a positive pair; two titles from different clusters in the same
 category are a negative pair. Reports throughput, pair-separation AUC, and the
 cosine threshold with the best F1.
 
-Run: ~/.local/bin/uv run --group spikes python spikes/embed_bench.py [model ...]
+Run: ~/.local/bin/uv run python spikes/embed_bench.py [model ...]
 """
 import sys
 import time
