@@ -8,10 +8,10 @@ import { SIGNAL_LABEL } from "@/lib/format"
 
 function Stories({ stories }: { stories: StoryRef[] }) {
   return (
-    <ul className="flex flex-col gap-0.5 text-xs">
+    <ul className="mt-0.5 flex flex-col gap-1.5 text-sm leading-snug">
       {stories.map((s) => (
         <li key={s.id}>
-          <a href={`#read/${s.id}`} className="underline underline-offset-4">
+          <a href={`#read/${s.id}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
             {s.title}
           </a>
         </li>
@@ -27,21 +27,21 @@ function Concepts({ concepts }: { concepts: LearnData["concepts"] }) {
   return (
     <ul className="flex flex-col divide-y">
       {concepts.map((c) => (
-        <li key={c.name} className="flex flex-col gap-1.5 py-4 text-sm">
+        <li key={c.name} className="flex flex-col gap-1.5 py-4 text-base">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-base font-medium">{c.wiki?.title ?? c.name}</h2>
-            <span className="shrink-0 text-xs text-muted-foreground">
+            <h2 className="text-lg leading-tight font-bold">{c.wiki?.title ?? c.name}</h2>
+            <span className="shrink-0 text-sm text-muted-foreground">
               in {c.count} {c.count === 1 ? "story" : "stories"}
             </span>
           </div>
-          {c.wiki && <p className="text-muted-foreground">{c.wiki.extract}</p>}
-          <div className="flex gap-3 text-xs">
+          {c.wiki && <p className="leading-normal">{c.wiki.extract}</p>}
+          <div className="flex gap-3 text-sm">
             {c.wiki && (
-              <a href={c.wiki.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+              <a href={c.wiki.url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-foreground">
                 Wikipedia
               </a>
             )}
-            <a href={c.video_url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            <a href={c.video_url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-foreground">
               Explainer videos
             </a>
           </div>
@@ -57,7 +57,7 @@ function Trends({ trends }: { trends: LearnData["trends"] }) {
   if (live.length === 0) return <Notice>No signals recorded this week yet.</Notice>
   const peak = Math.max(...live.flatMap((s) => s.by_day), 1)
   return (
-    <div className="flex flex-col gap-4 py-4 text-sm">
+    <div className="flex flex-col gap-4 py-4 text-base">
       <p className="text-muted-foreground">
         Stories per day carrying each kind of change, over the last {trends.days.length} days. A kind
         that keeps turning up is where to look for something to build.
@@ -66,7 +66,7 @@ function Trends({ trends }: { trends: LearnData["trends"] }) {
         <div key={s.signal} className="flex items-end gap-3">
           <div className="w-40 shrink-0">
             <div className="font-medium">{SIGNAL_LABEL[s.signal] ?? s.signal}</div>
-            <div className="text-xs text-muted-foreground">{s.total} this week</div>
+            <div className="text-sm text-muted-foreground">{s.total} this week</div>
           </div>
           <div
             className="flex h-10 flex-1 items-end gap-1"
@@ -77,7 +77,7 @@ function Trends({ trends }: { trends: LearnData["trends"] }) {
               <div
                 key={i}
                 title={`${trends.days[i]}: ${n}`}
-                className="flex-1 rounded-sm bg-foreground/70"
+                className="flex-1 bg-kicker"
                 style={{ height: `${Math.max(4, (100 * n) / peak)}%`, opacity: n === 0 ? 0.15 : 1 }}
               />
             ))}
@@ -100,15 +100,15 @@ function Problems({ problems }: { problems: LearnData["problems"] }) {
   return (
     <ul className="flex flex-col divide-y">
       {problems.map((p) => (
-        <li key={p.id} className="flex flex-col gap-2 py-4 text-sm">
-          <h2 className="text-base font-medium">{p.problem}</h2>
+        <li key={p.id} className="flex flex-col gap-2 py-4 text-base">
+          <h2 className="text-lg leading-tight font-bold">{p.problem}</h2>
           {p.stories.length === 0 ? (
             <p className="text-muted-foreground">Nothing in the last three days stands out for this.</p>
           ) : (
             <ul className="flex flex-col gap-1">
               {p.stories.map((s) => (
                 <li key={s.id} className="flex items-baseline gap-2">
-                  <a href={`#read/${s.id}`} className="underline underline-offset-4">
+                  <a href={`#read/${s.id}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
                     {s.title}
                   </a>
                   {s.strong && <Badge variant="secondary">strong match</Badge>}
@@ -127,9 +127,9 @@ export function Learn() {
   return (
     <Tabs defaultValue="concepts">
       <TabsList variant="line">
-        <TabsTrigger value="concepts">Concepts</TabsTrigger>
-        <TabsTrigger value="trends">Trends</TabsTrigger>
-        <TabsTrigger value="problems">Your problems</TabsTrigger>
+        <TabsTrigger className="flex-none" value="concepts">Concepts</TabsTrigger>
+        <TabsTrigger className="flex-none" value="trends">Trends</TabsTrigger>
+        <TabsTrigger className="flex-none" value="problems">Your problems</TabsTrigger>
       </TabsList>
       {q.isPending ? (
         <StoryListSkeleton rows={4} />

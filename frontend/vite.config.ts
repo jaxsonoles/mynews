@@ -36,7 +36,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         importScripts: ["offline.js"],
-        globPatterns: ["assets/*.{js,css}", "assets/geist-latin-wght-*.woff2"],
+        globPatterns: ["assets/*.{js,css}", "assets/source-serif-4-latin-wght-*.woff2"],
         navigateFallback: null,
         dontCacheBustURLsMatching: /^assets\//,
         runtimeCaching: [
@@ -73,8 +73,8 @@ export default defineConfig({
         description: "Personal news intelligence",
         display: "standalone",
         start_url: "/",
-        background_color: "#ffffff",
-        theme_color: "#ffffff",
+        background_color: "#f5efe2",
+        theme_color: "#f5efe2",
         icons: [
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },

@@ -27,7 +27,7 @@ connection.onReload((hadCopies) => {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider>
+    <ThemeProvider defaultTheme="light">
       <QueryClientProvider client={queryClient}>
         <App />
       </QueryClientProvider>

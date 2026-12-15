@@ -1,15 +1,14 @@
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft, Bookmark, ExternalLink, ThumbsDown, ThumbsUp } from "lucide-react"
+import { ArrowLeft, ExternalLink } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { Kicker } from "@/components/kicker"
 import { Notice, StoryListSkeleton } from "@/components/story-list"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { useSetSaved, useVote } from "@/hooks/use-story-actions"
 import { api, type Block, type Reading } from "@/lib/api"
 import { laneLabel, SIGNAL_LABEL, timeAgo } from "@/lib/format"
-import { cn } from "@/lib/utils"
 
 /** A story as one article, in the same layout whoever published it. */
 export function Reader({ storyId, onClose }: { storyId: number; onClose: () => void }) {
@@ -31,13 +30,13 @@ export function Reader({ storyId, onClose }: { storyId: number; onClose: () => v
 
   return (
     <div className="mx-auto flex min-h-svh max-w-2xl flex-col px-4">
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-2 bg-background">
-        <Button variant="ghost" size="sm" onClick={onClose} className="-ml-2">
+      <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2 border-b border-foreground bg-background">
+        <Button variant="text" size="text" onClick={onClose}>
           <ArrowLeft />
           Back
         </Button>
         {reading.data?.source && (
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="text" size="text" asChild>
             <a
               href={reading.data.source.url}
               target="_blank"
@@ -50,7 +49,7 @@ export function Reader({ storyId, onClose }: { storyId: number; onClose: () => v
           </Button>
         )}
       </header>
-      <main className="flex-1 pb-24">
+      <main className="flex-1 pt-4 pb-24">
         {reading.isPending ? (
           <StoryListSkeleton rows={4} />
         ) : reading.isError ? (
@@ -87,76 +86,59 @@ function Article({
 
   return (
     <article className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <Badge variant="secondary">{laneLabel(story.lane)}</Badge>
-        {source && <span>{source.domain}</span>}
-        <span aria-hidden>·</span>
-        <time dateTime={source?.published_at ?? story.published_at}>
-          {timeAgo(source?.published_at ?? story.published_at)}
-        </time>
-        {story.n_domains > 1 && (
-          <>
-            <span aria-hidden>·</span>
-            <span>{story.n_domains} outlets</span>
-          </>
-        )}
-        {story.reliability === "unverified" && <Badge variant="outline">Unverified source</Badge>}
-      </div>
-
-      <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">
+      <Kicker
+        parts={[
+          laneLabel(story.lane),
+          source?.domain,
+          <time dateTime={source?.published_at ?? story.published_at}>
+            {timeAgo(source?.published_at ?? story.published_at)}
+          </time>,
+          story.n_domains > 1 && `${story.n_domains} outlets`,
+          story.reliability === "unverified" && "Unverified source",
+          ...story.signals.map((s) => SIGNAL_LABEL[s] ?? s),
+        ]}
+      />
+      <h1 className="-mt-2.5 text-[1.9rem] leading-[1.12] font-bold tracking-tight text-balance">
         {data.title || story.title}
       </h1>
-      {data.byline && <p className="-mt-2 text-sm text-muted-foreground">{data.byline}</p>}
+      {data.byline && <p className="-mt-1.5 text-[0.95rem] italic">{data.byline}</p>}
 
       {(story.summarised || story.why) && (
-        <section className="flex flex-col gap-2 rounded-lg bg-muted p-4 text-sm">
+        <section className="flex flex-col gap-2 border border-foreground bg-card p-3.5 text-base leading-normal">
           {story.summarised && (
             <p>
-              <span className="font-medium">In brief. </span>
+              <span className="font-bold">In brief. </span>
               {story.summary}
             </p>
           )}
           {story.why && (
-            <p>
-              <span className="font-medium">Why it matters. </span>
-              {story.why}
-            </p>
-          )}
-          {story.signals.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {story.signals.map((s) => (
-                <Badge key={s} variant="outline">
-                  {SIGNAL_LABEL[s] ?? s}
-                </Badge>
-              ))}
-            </div>
+            <p className="italic">Why it matters: {story.why}</p>
           )}
         </section>
       )}
 
-      <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+      <div className="-my-2 flex flex-wrap items-center gap-x-3.5">
         <Button
-          variant="ghost"
-          size="sm"
+          variant="text"
+          size="text"
           aria-pressed={saved}
           onClick={() => {
             setSavedLocal(!saved)
             setSaved.mutate({ id: story.id, saved: !saved })
           }}
         >
-          <Bookmark className={cn(saved && "fill-current")} />
           {saved ? "Saved" : "Save"}
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="More like this" aria-pressed={voted === 1} onClick={() => cast(1)}>
-          <ThumbsUp className={cn(voted === 1 && "fill-current")} />
+        <Button variant="text" size="text" aria-pressed={voted === 1} onClick={() => cast(1)}>
+          More like this
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Less like this" aria-pressed={voted === -1} onClick={() => cast(-1)}>
-          <ThumbsDown className={cn(voted === -1 && "fill-current")} />
+        <Button variant="text" size="text" aria-pressed={voted === -1} onClick={() => cast(-1)}>
+          Less like this
         </Button>
       </div>
 
       {data.status === "ok" || data.status === "partial" ? (
-        <div className="flex flex-col gap-4 text-base leading-7">
+        <div className="flex flex-col gap-4 border-t pt-4 text-[1.1rem] leading-[1.6]">
           {data.blocks.map((b, i) => (
             <TextBlock key={i} block={b} />
           ))}
@@ -179,7 +161,7 @@ function Article({
         <>
           <Separator />
           <section className="flex flex-col gap-2">
-            <h2 className="text-xs font-medium text-muted-foreground">Read it from</h2>
+            <h2 className="kicker text-sm text-kicker">Read it from</h2>
             <div className="flex flex-wrap gap-1.5">
               {data.outlets.map((o) => (
                 <Button
@@ -200,18 +182,18 @@ function Article({
         <>
           <Separator />
           <section className="flex flex-col gap-3 text-sm">
-            <h2 className="text-xs font-medium text-muted-foreground">Explain</h2>
+            <h2 className="kicker text-sm text-kicker">Explain</h2>
             {story.concepts.map((c) => (
               <div key={c.name} className="flex flex-col gap-1">
                 <span className="font-medium">{c.wiki?.title ?? c.name}</span>
                 {c.wiki && <p className="text-muted-foreground">{c.wiki.extract}</p>}
                 <div className="flex gap-3 text-xs">
                   {c.wiki && (
-                    <a href={c.wiki.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                    <a href={c.wiki.url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-foreground">
                       Wikipedia
                     </a>
                   )}
-                  <a href={c.video_url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                  <a href={c.video_url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-foreground">
                     Explainer videos
                   </a>
                 </div>
@@ -225,10 +207,10 @@ function Article({
 }
 
 function TextBlock({ block }: { block: Block }) {
-  if (block.t === "h") return <h2 className="pt-2 text-lg leading-snug font-semibold">{block.x}</h2>
+  if (block.t === "h") return <h2 className="pt-2 text-xl leading-snug font-bold">{block.x}</h2>
   if (block.t === "li") return <p className="pl-4 before:mr-2 before:content-['•']">{block.x}</p>
   if (block.t === "q") {
-    return <blockquote className="border-l-2 pl-4 text-muted-foreground">{block.x}</blockquote>
+    return <blockquote className="border-l border-kicker pl-4 italic">{block.x}</blockquote>
   }
   return <p>{block.x}</p>
 }

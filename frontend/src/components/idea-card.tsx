@@ -2,22 +2,23 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, Download } from "lucide-react"
 import { useState } from "react"
 
+import { Kicker } from "@/components/kicker"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { type Idea, ideasApi, type IdeaStatus } from "@/lib/api"
 
-const CROWD: Record<string, { label: string; variant: "secondary" | "outline" | "destructive" }> = {
-  open: { label: "Nothing like it found", variant: "secondary" },
-  "suspicious-empty": { label: "Nothing found, weak why-now", variant: "outline" },
-  "likely-exists": { label: "Probably exists already", variant: "outline" },
-  emerging: { label: "A few early attempts", variant: "secondary" },
-  contested: { label: "Contested", variant: "outline" },
-  saturated: { label: "Saturated", variant: "destructive" },
-  graveyard: { label: "Graveyard", variant: "destructive" },
+export const CROWD: Record<string, { label: string }> = {
+  open: { label: "Nothing like it found" },
+  "suspicious-empty": { label: "Nothing found, weak why-now" },
+  "likely-exists": { label: "Probably exists already" },
+  emerging: { label: "A few early attempts" },
+  contested: { label: "Contested" },
+  saturated: { label: "Saturated" },
+  graveyard: { label: "Graveyard" },
 }
-const LENS: Record<string, string> = {
+export const LENS: Record<string, string> = {
   collision: "Two stories collided",
   need: "From one person's need",
   two_steps: "Two steps from the news",
@@ -64,26 +65,17 @@ export function IdeaCard({ idea }: { idea: Idea }) {
   const closed = idea.status === "killed" || idea.status === "started"
 
   return (
-    <article className="flex flex-col gap-2 py-4">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        {crowd ? (
-          <Badge variant={crowd.variant}>{crowd.label}</Badge>
-        ) : (
-          <Badge variant="outline">
-            {idea.searched ? "Searched, waiting for the reviewer" : "Not yet checked"}
-          </Badge>
-        )}
-        {idea.lens && <Badge variant="outline">{LENS[idea.lens]}</Badge>}
-        {idea.fit != null && <span className="tabular-nums">Fit {idea.fit.toFixed(1)} / 5</span>}
-        {idea.gates.map((g) => (
-          <Badge key={g} variant="outline">
-            {GATE[g] ?? g}
-          </Badge>
-        ))}
-      </div>
-
-      <h2 className="text-base leading-snug font-medium text-balance">{idea.title}</h2>
-      <p className="text-sm text-muted-foreground">{idea.pitch}</p>
+    <article className="flex flex-col gap-1.5 pt-3.5 pb-1.5">
+      <Kicker
+        parts={[
+          crowd ? crowd.label : idea.searched ? "Searched, waiting for the reviewer" : "Not yet checked",
+          idea.lens && LENS[idea.lens],
+          idea.fit != null && `Fit ${idea.fit.toFixed(1)} of 5`,
+          ...idea.gates.map((g) => GATE[g] ?? g),
+        ]}
+      />
+      <h3 className="text-[1.35rem] leading-[1.2] font-bold text-balance">{idea.title}</h3>
+      <p className="text-base leading-normal">{idea.pitch}</p>
       {idea.kill_reason && (
         <p className="text-sm">
           <span className="font-medium">{idea.status === "killed" ? "Killed. " : "Parked. "}</span>
@@ -91,14 +83,14 @@ export function IdeaCard({ idea }: { idea: Idea }) {
         </p>
       )}
 
-      <div className="text-sm" hidden={!idea.why_now && idea.stories.length === 0}>
-        <span className="font-medium">Why now. </span>
+      <div className="text-[0.95rem]" hidden={!idea.why_now && idea.stories.length === 0}>
+        <span className="font-bold">Why now. </span>
         {idea.why_now}
         <ul className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
           {idea.stories.map((s) => (
             <li key={s.id}>
               {s.url ? (
-                <a href={s.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                <a href={s.url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-foreground">
                   {s.title}
                 </a>
               ) : (
@@ -110,11 +102,11 @@ export function IdeaCard({ idea }: { idea: Idea }) {
       </div>
 
       <Collapsible>
-        <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+        <div className="flex flex-wrap items-center gap-x-3.5">
           {next && (
             <Button
-              variant="ghost"
-              size="sm"
+              variant="text"
+              size="text"
               disabled={move.isPending}
               onClick={() => move.mutate({ to: next.to })}
             >
@@ -122,23 +114,23 @@ export function IdeaCard({ idea }: { idea: Idea }) {
             </Button>
           )}
           {!closed && idea.status !== "parked" && (
-            <Button variant="ghost" size="sm" disabled={move.isPending} onClick={() => move.mutate({ to: "parked" })}>
+            <Button variant="text" size="text" disabled={move.isPending} onClick={() => move.mutate({ to: "parked" })}>
               Park
             </Button>
           )}
           {!closed && (
-            <Button variant="ghost" size="sm" onClick={() => setKilling((k) => !k)}>
+            <Button variant="text" size="text" onClick={() => setKilling((k) => !k)}>
               Kill
             </Button>
           )}
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="text" size="text" asChild>
             <a href={`/api/ideas/${idea.id}/brief.md`} download>
               <Download />
               Brief
             </a>
           </Button>
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" size="sm" className="group">
+            <Button variant="text" size="text" className="group">
               Details
               <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
@@ -169,7 +161,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
         {move.isError && <p className="mt-1 text-xs text-destructive">{move.error.message}</p>}
 
         <CollapsibleContent>
-          <div className="mt-2 flex flex-col gap-4 border-l pl-3 text-sm">
+          <div className="mt-1 mb-3 flex flex-col gap-4 border-l border-foreground pl-3 text-[0.95rem]">
             <Field label="From the news to this need" text={idea.chain} />
             <Field label="Problem" text={idea.problem} />
             <Field label="Who it is for" text={idea.who} />
@@ -180,7 +172,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
             {idea.judged ? (
               <>
                 <section className="flex flex-col gap-2">
-                  <h3 className="text-xs font-medium text-muted-foreground">Does it already exist?</h3>
+                  <h3 className="kicker text-sm text-kicker">Does it already exist?</h3>
                   <p className="text-muted-foreground">
                     This is what the searches below and the reviewer's own web search found. It is not
                     proof that nothing else exists.
@@ -191,7 +183,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
                       <li key={i} className="flex flex-wrap items-baseline gap-x-2">
                         <Badge variant={n.kind === "direct" ? "secondary" : "outline"}>{n.kind}</Badge>
                         {n.url ? (
-                          <a href={n.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                          <a href={n.url} target="_blank" rel="noreferrer" className="underline decoration-border underline-offset-4 hover:decoration-foreground">
                             {n.title}
                           </a>
                         ) : (
@@ -206,7 +198,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
                   </ul>
                   <Collapsible>
                     <CollapsibleTrigger asChild>
-                      <Button variant="ghost" size="sm" className="group -ml-2">
+                      <Button variant="text" size="text" className="group">
                         {idea.searches.run} index searches
                         {idea.searches.failed > 0 ? `, ${idea.searches.failed} failed` : ""}
                         <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
@@ -225,7 +217,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
                 </section>
 
                 <section className="flex flex-col gap-2">
-                  <h3 className="text-xs font-medium text-muted-foreground">Assessment</h3>
+                  <h3 className="kicker text-sm text-kicker">Assessment</h3>
                   <dl className="flex flex-col gap-2">
                     {Object.entries(DIMENSION).map(([key, label]) => {
                       const s = idea.scores[key]
@@ -267,7 +259,7 @@ function Field({ label, text }: { label: string; text: string }) {
   if (!text) return null
   return (
     <section className="flex flex-col gap-1">
-      <h3 className="text-xs font-medium text-muted-foreground">{label}</h3>
+      <h3 className="kicker text-sm text-kicker">{label}</h3>
       <p>{text}</p>
     </section>
   )
