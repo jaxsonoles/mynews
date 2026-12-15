@@ -1,6 +1,7 @@
 import { Bookmark, GraduationCap, Lightbulb, Radio, Search as SearchIcon, Star, User } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { ConnectionNotice } from "@/components/connection-notice"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import { Ideas } from "@/pages/ideas"
@@ -55,6 +56,7 @@ export function App() {
 
   return (
     <>
+      <ConnectionNotice />
       {reading !== null && <Reader key={reading} storyId={reading} onClose={close} />}
       <Tabs
         value={view}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 
+import { connection } from "@/lib/http"
+
 /**
  * The newest story id on the server, pushed over server-sent events.
  *
@@ -25,6 +27,8 @@ export function useLatestId(): number | null {
         }
       }
       stream.onerror = () => {
+        // Also fires at each routine end of the stream; the probe tells the two apart.
+        connection.suspect()
         if (stream?.readyState === EventSource.CLOSED && !stopped) {
           retry = setTimeout(open, 5000)
         }
