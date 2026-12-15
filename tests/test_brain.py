@@ -346,3 +346,29 @@ def test_as_index_never_points_outside_the_list_and_never_clamps(value, length):
 
 def test_as_index_examples():
     assert [brain.as_index(v, 3) for v in (0, 2, 3, -1, 99, True, "1", 1.0, None)] == [0, 2, -1, -1, -1, -1, -1, -1, -1]
+
+
+@given(st.text(alphabet=st.characters(), max_size=40), st.integers(0, 60))
+def test_as_str_can_always_be_sent_as_utf8(value, limit):
+    brain.as_str(value, limit).encode("utf-8")
+
+
+def test_a_lone_surrogate_is_dropped_not_stored():
+    assert brain.as_str("a\ud800b", 10) == "ab"
+
+
+def test_the_cli_never_inherits_an_api_key(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-not-used")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "also-not-used")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "subscription")
+    seen = {}
+
+    def fake_run(args, **kw):
+        seen.update(kw["env"])
+        raise FileNotFoundError("claude")
+
+    monkeypatch.setattr(brain.subprocess, "run", fake_run)
+    with pytest.raises(brain.BrainPaused):
+        brain.call("p", "s", {}, "haiku")
+    assert "ANTHROPIC_API_KEY" not in seen and "ANTHROPIC_AUTH_TOKEN" not in seen
+    assert seen["CLAUDE_CODE_OAUTH_TOKEN"] == "subscription" and "PATH" in seen

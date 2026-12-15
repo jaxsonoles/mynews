@@ -10,6 +10,7 @@ Model output is untrusted: `interpret` turns anything the CLI can print into
 either a dict or one of two exceptions, and never raises anything else.
 """
 import json
+import os
 import sqlite3
 import subprocess
 import tempfile
@@ -99,6 +100,12 @@ def interpret(returncode: int, stdout: str, stderr: str) -> BrainResult:
     )
 
 
+def _subscription_env() -> dict[str, str]:
+    """The environment for the CLI, without anything that would switch it to API billing.
+    Rule 1 in code: a key left in the unit's environment file must not be used."""
+    return {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+
+
 def call(prompt: str, system: str, schema: dict, model: str, tools: str = "",
          max_turns: int = 0, timeout: int = 420) -> BrainResult:
     """One lean `claude -p` call. See CLAUDE.md rule 1 for why each flag is there.
@@ -119,7 +126,7 @@ def call(prompt: str, system: str, schema: dict, model: str, tools: str = "",
     try:
         with tempfile.TemporaryDirectory() as cwd:  # empty: no project CLAUDE.md is loaded
             proc = subprocess.run(args, cwd=cwd, input=prompt, capture_output=True, text=True,
-                                  timeout=timeout)
+                                  timeout=timeout, env=_subscription_env())
     except subprocess.TimeoutExpired:
         raise BrainError("timed out") from None
     except (FileNotFoundError, PermissionError) as e:
@@ -246,6 +253,7 @@ def run_next(conn: sqlite3.Connection, handlers: dict[str, Handler], now: dateti
 
     try:
         payload = json.loads(job["payload"])
+        payload["run_at"] = iso(now)   # when it runs, which can be long after it was planned
         built = handler.build(conn, payload) if handler else None
     except Exception as e:
         conn.rollback()
@@ -293,7 +301,9 @@ def run_next(conn: sqlite3.Connection, handlers: dict[str, Handler], now: dateti
 def as_str(value: Any, limit: int) -> str:
     if not isinstance(value, str):
         return ""
-    text = " ".join(value.split())
+    # A lone surrogate (from a "\ud800" escape) cannot be encoded, and would break every
+    # response that carries it.
+    text = " ".join(value.split()).encode("utf-8", "ignore").decode("utf-8")
     return text[:limit]
 
 
