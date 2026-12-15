@@ -2,6 +2,7 @@
 import math
 
 import numpy as np
+import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
@@ -212,3 +213,39 @@ def test_a_second_article_from_the_same_outlet_needs_a_closer_match(v, cos):
     assert active.match(probe, 0.0, "bbc") == 1
     assert active.match(probe, 0.0, "") == 1
     assert active.match(probe, 0.0, "reuters") is None
+
+
+def test_a_vector_of_another_dimension_is_an_error_not_silent_zeroes():
+    active = ActiveStories()
+    a = np.zeros(DIM, dtype=np.float32)
+    a[0] = 1.0
+    active.add(1, a, 1, 0.0)
+    with pytest.raises(ValueError):
+        active.add(2, np.ones(DIM * 2, dtype=np.float32), 1, 0.0)
+    assert active.match(a, 0.0) == 1 and len(active.ids) == 1     # the first story is untouched
+
+
+@given(st.lists(st.tuples(st.integers(1, 12), st.sampled_from(["add", "update", "touch"]), st.floats(-50, 50)),
+                max_size=200), st.integers(0, 2**32 - 1))
+def test_the_in_place_index_agrees_with_a_plain_list_based_one(ops, seed):
+    """Differential test: the preallocated matrix must behave exactly like the naive version."""
+    rng = np.random.default_rng(seed)
+    active, naive = ActiveStories(), {}
+    for sid, op, hours in ops:
+        v = rng.normal(size=DIM).astype(np.float32)
+        v /= np.linalg.norm(v)
+        ts = hours * 3600.0
+        if op == "add" and sid not in naive:
+            active.add(sid, v, 1, ts, "s")
+            naive[sid] = [v.copy(), 1, ts]
+        elif op == "update" and sid in naive:
+            active.update(sid, v, ts, "s")
+            naive[sid] = [naive[sid][0] + v, naive[sid][1] + 1, max(naive[sid][2], ts)]
+        elif op == "touch":
+            active.touch(sid, ts)
+            if sid in naive:
+                naive[sid][2] = max(naive[sid][2], ts)
+    assert {i: (c, t) for i, (c, t, _) in active.state().items()} == {i: (n[1], n[2]) for i, n in naive.items()}
+    for row, sid in enumerate(active.ids):
+        assert np.allclose(active.sums[row], naive[sid][0], atol=1e-5)
+    assert len(active.sums) == len(naive) and all((sid in active) == (sid in naive) for sid in range(1, 13))

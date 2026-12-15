@@ -39,6 +39,24 @@ def resolve(conn: sqlite3.Connection, story_id: int) -> int:
     return story_id
 
 
+def merged_mute(a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
+    """(muted, mute_checked) of two stories folded into one.
+
+    The model's decisions win over suspicion. If the model cleared either story, the
+    merged story is shown, even when the other was confirmed or only suspected: they
+    are the same event, and hiding something wanted is the worse mistake. Only when
+    neither has been looked at does a suspect stay an unchecked suspect, so that it
+    still gets its check.
+    """
+    cleared = (0, 1) in (a, b)
+    confirmed = 2 in (a[0], b[0])
+    if confirmed and not cleared:
+        return 2, 1
+    if cleared:
+        return 0, 1
+    return max(a[0], b[0]), 0
+
+
 def merge_stories(conn: sqlite3.Connection, a: int, b: int) -> int | None:
     """Fold two stories into the older one. Returns the surviving id, or None if either
     is missing or they are already one. Does not commit.
@@ -60,6 +78,7 @@ def merge_stories(conn: sqlite3.Connection, a: int, b: int) -> int | None:
         vec_sum = pack(unpack(k["vec_sum"]) + unpack(d["vec_sum"])) if k["vec_sum"] else d["vec_sum"]
     use_drop_triage = k["triaged_at"] is None and d["triaged_at"] is not None
     t = d if use_drop_triage else k
+    muted, checked = merged_mute((k["muted"], k["mute_checked"]), (d["muted"], d["mute_checked"]))
     conn.execute(
         "UPDATE stories SET vec_sum = :vec, n_vec = :n_vec, last_item_at = max(last_item_at, :last), "
         "n_items = (SELECT count(*) FROM items WHERE story_id = :id), "
@@ -69,15 +88,18 @@ def merge_stories(conn: sqlite3.Connection, a: int, b: int) -> int | None:
         "significance = :sig, brief = :brief, why = :why, signals = :signals, concepts = :concepts "
         "WHERE id = :id",
         {"id": keep, "vec": vec_sum, "n_vec": k["n_vec"] + d["n_vec"], "last": d["last_item_at"],
-         "vote": k["vote"] or d["vote"], "dismissed": min(k["dismissed"], d["dismissed"]),
-         "muted": max(k["muted"], d["muted"]) if 2 in (k["muted"], d["muted"]) else k["muted"],
-         "checked": max(k["mute_checked"], d["mute_checked"]),
+         # Something the reader hid stays hidden when more coverage of it is merged in.
+         "vote": k["vote"] or d["vote"], "dismissed": max(k["dismissed"], d["dismissed"]),
+         "muted": muted, "checked": checked,
          "triaged": t["triaged_at"], "sig": t["significance"], "brief": t["brief"], "why": t["why"],
          "signals": t["signals"], "concepts": t["concepts"]})
     conn.execute("INSERT OR IGNORE INTO saved (story_id, saved_at, note) "
                  "SELECT ?, saved_at, note FROM saved WHERE story_id = ?", (keep, drop))
     conn.execute("DELETE FROM saved WHERE story_id = ?", (drop,))
     conn.execute("UPDATE events SET story_id = ? WHERE story_id = ?", (keep, drop))
+    # Ideas that cited the merged-away story keep their evidence.
+    conn.execute("UPDATE OR IGNORE idea_stories SET story_id = ? WHERE story_id = ?", (keep, drop))
+    conn.execute("DELETE FROM idea_stories WHERE story_id = ?", (drop,))
     conn.execute("UPDATE stories SET merged_into = ?, n_items = 0, n_domains = 0, n_vec = 0, "
                  "vec_sum = NULL WHERE id = ?", (keep, drop))
     return keep
@@ -130,14 +152,7 @@ class Judge:
 
 def plan(conn: sqlite3.Connection, now: datetime) -> int | None:
     """Queue one batch of pending candidates when there are enough, or they have waited."""
-    day = iso(now)[:10] + "T00:00:00Z"
-    recent = conn.execute("SELECT count(*) AS today, max(created_at) AS last FROM llm_jobs "
-                          "WHERE kind = 'merge' AND created_at >= ?", (day,)).fetchone()
-    if recent["today"] >= tuning.MERGE_DAILY_CAP:
-        return None
-    if recent["last"] and recent["last"] > iso(now - timedelta(minutes=tuning.MERGE_MIN_GAP_MINUTES)):
-        return None
-    if conn.execute("SELECT 1 FROM llm_jobs WHERE kind = 'merge' AND status = 'queued'").fetchone():
+    if not brain.may_plan(conn, "merge", now, tuning.MERGE_MIN_GAP_MINUTES, tuning.MERGE_DAILY_CAP):
         return None
     rows = conn.execute("SELECT id, created_at FROM merge_candidates WHERE status = 'pending' "
                         "ORDER BY id LIMIT ?", (tuning.MERGE_BATCH,)).fetchall()

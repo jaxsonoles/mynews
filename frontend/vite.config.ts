@@ -10,7 +10,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      // The manifest makes the app installable. There is deliberately no caching
+      // service worker: the app is useless offline, and a cached shell kept showing
+      // the previous version after a deploy. `selfDestroying` ships a worker whose
+      // only job is to remove the caching one from browsers that already have it.
+      selfDestroying: true,
       includeAssets: ["icon.svg", "apple-touch-icon-180x180.png"],
       manifest: {
         name: "MyNews",
@@ -26,8 +30,6 @@ export default defineConfig({
           { src: "maskable-icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
-      // The app shell is cached; the API never is, so the feed is always live.
-      workbox: { navigateFallbackDenylist: [/^\/api\//] },
     }),
   ],
   resolve: {

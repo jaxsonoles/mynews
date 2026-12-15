@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from . import brain, explain, merge, profile, ranker, triage, tuning
+from . import brain, explain, ideas, merge, novelty, profile, ranker, reader, triage, tuning
 from .config import Config
 from .db import open_db
 from .embed import Embedder, FastEmbedder
@@ -129,41 +129,119 @@ async def run_once(conn: sqlite3.Connection, sources: list[Source], fetcher: Fet
     return statuses
 
 
-HANDLERS: dict[str, brain.Handler] = {"triage": triage.Triage(), "merge": merge.Judge(),
-                                       "mute_check": triage.MuteCheck()}
+def prune(conn: sqlite3.Connection, now: datetime) -> int:
+    """Once a day, drop what is no longer used: item vectors past the ranking horizon
+    and the payloads of finished model jobs. Stories, items and the ledger stay."""
+    day = iso(now)[:10]
+    done = conn.execute("SELECT value FROM kv WHERE key = 'pruned_on'").fetchone()
+    if done and done[0] == day:
+        return 0
+    old = iso(now - timedelta(days=tuning.VECTOR_RETENTION_DAYS))
+    # Stories the reader reacted to keep their vectors: the personal model learns from them.
+    n = conn.execute(
+        "UPDATE items SET vec = NULL WHERE vec IS NOT NULL AND fetched_at < ? AND story_id NOT IN ("
+        "SELECT id FROM stories WHERE vote != 0 OR dismissed = 1 UNION SELECT story_id FROM saved "
+        f"UNION SELECT story_id FROM events WHERE story_id IS NOT NULL AND {ranker.ENGAGED})",
+        (old,)).rowcount
+    reader.forget(conn, now)
+    conn.execute("UPDATE llm_jobs SET payload = '{}' WHERE status != 'queued' AND created_at < ?", (old,))
+    conn.execute("DELETE FROM merge_candidates WHERE status != 'pending' AND created_at < ?", (old,))
+    conn.execute("INSERT INTO kv (key, value) VALUES ('pruned_on', ?) "
+                 "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (day,))
+    conn.commit()
+    return n
+
+
+def handlers(embedder: Embedder) -> dict[str, brain.Handler]:
+    return {"triage": triage.Triage(), "merge": merge.Judge(), "mute_check": triage.MuteCheck(),
+            "baseline": ideas.Baseline(embedder), "ideate": ideas.Ideate(embedder),
+            "obvious_check": ideas.ObviousCheck(),
+            "judge_ideas": ideas.Judge(),
+            "profile_review": profile.Review()}
+
+
+_ranked = {"at": None, "newest_item": -1}
+
+
+def rank_if_due(conn: sqlite3.Connection, now: datetime, force: bool = False) -> int:
+    """Rescore stories when something changed, or every few minutes for time decay.
+
+    Ranking rewrites a row per recent story. Doing that on every 30-second pass was
+    about 2 GB of disk writes a day for scores that had barely moved. The API raises
+    the `rank_dirty` flag when the reader votes, hides, saves or edits the profile.
+    """
+    newest = conn.execute("SELECT coalesce(max(id), 0) FROM items").fetchone()[0]
+    dirty = conn.execute("SELECT 1 FROM kv WHERE key = 'rank_dirty'").fetchone() is not None
+    since = (now - _ranked["at"]).total_seconds() if _ranked["at"] else None
+    changed = dirty or newest != _ranked["newest_item"]
+    due = (force or since is None or since < 0            # first pass, or the clock stepped back
+           or since >= tuning.RANK_MAX_GAP_SECONDS
+           or (changed and since >= tuning.RANK_MIN_GAP_SECONDS))
+    if not due:
+        return 0
+    raised = conn.execute("SELECT value FROM kv WHERE key = 'rank_dirty'").fetchone()
+    scored = ranker.tick(conn, now)
+    # Cleared only after the pass succeeded, and only if nobody raised it again meanwhile:
+    # a vote that lands during the pass still gets its own re-rank.
+    if raised:
+        conn.execute("DELETE FROM kv WHERE key = 'rank_dirty' AND value = ?", (raised[0],))
+    conn.commit()
+    _ranked.update(at=now, newest_item=newest)
+    return scored
 
 
 async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedder,
                    now: datetime | None = None, caller: brain.Caller = brain.call) -> None:
-    """Everything after polling: score stories, resolve explainers, and spend at most one
-    model call. Each step is independent; a failure in one must not skip the rest."""
+    """Everything after polling: score stories, fetch explainers and articles ahead, plan
+    model work, and spend at most one model call. Each step is independent; a failure
+    in one must not skip the rest."""
     now = now or utcnow()
-    steps = [
-        ("profile", lambda: profile.embed_pending(conn, embedder)),
-        ("rank", lambda: ranker.tick(conn, now)),
-        ("explain", lambda: explain.resolve(conn, fetcher, now)),
-        ("plan triage", lambda: triage.plan(conn, now)),
-        ("plan merges", lambda: merge.plan(conn, now)),
-        ("plan mute checks", lambda: triage.plan_mute_check(conn, now)),
-        # The CLI call blocks for seconds; keep it off the event loop.
-        ("model", lambda: asyncio.to_thread(brain.run_next, conn, HANDLERS, now, caller)),
-    ]
-    for name, step in steps:
+
+    async def step(name: str, fn):
         try:
-            result = step()
-            if asyncio.iscoroutine(result):
-                result = await result
-            if name == "model" and result:
-                log.info("model job: %s", result)
+            result = fn()
+            return await result if asyncio.iscoroutine(result) else result
         except Exception:
             conn.rollback()
             log.exception("%s step failed", name)
+            return None
+
+    edited = await step("profile", lambda: profile.embed_pending(conn, embedder))
+    await step("rank", lambda: rank_if_due(conn, now, force=bool(edited)))
+    await step("explain", lambda: explain.resolve(conn, fetcher, now))
+    await step("read ahead", lambda: reader.prefetch(
+        conn, fetcher, [i for i, _ in ranker.top(conn, now)], now))
+    await step("prior art", lambda: novelty.search_next(conn, fetcher, now))
+    for name, plan in (("triage", triage.plan), ("merges", merge.plan),
+                       ("mute checks", triage.plan_mute_check), ("idea baseline", ideas.plan_baseline),
+                       ("ideas", ideas.plan_generation), ("obvious check", ideas.plan_obvious_check),
+                       ("judging", ideas.plan_judging), ("profile review", profile.plan_review)):
+        await step(f"plan {name}", lambda plan=plan: plan(conn, now))
+    await step("prune", lambda: prune(conn, now))
+    # The CLI call blocks for seconds (minutes for the idea judge); keep it off the event loop.
+    done = await step("model", lambda: asyncio.to_thread(
+        brain.run_next, conn, handlers(embedder), now, caller))
+    if done:
+        log.info("model job: %s", done)
 
 
 async def run_forever(cfg: Config) -> None:
     conn = open_db(cfg.db_path)
     sources = load_sources(cfg.sources_path)
     sync_sources(conn, sources)
+    was = conn.execute("SELECT value FROM kv WHERE key = 'embed_model'").fetchone()
+    if was and was[0] != tuning.EMBED_MODEL:
+        # Old vectors cannot be compared with new ones. The profile is re-embedded now;
+        # stories keep their old vectors and drop out of matching and ranking as they age.
+        log.warning("embedding model changed from %s to %s: re-embedding the profile; "
+                    "recalibrate with spikes/calibrate_cluster.py", was[0], tuning.EMBED_MODEL)
+        conn.execute("UPDATE profile_entries SET vec = NULL")
+    conn.execute("INSERT INTO kv (key, value) VALUES ('embed_model', ?) ON CONFLICT (key) "
+                 "DO UPDATE SET value = excluded.value", (tuning.EMBED_MODEL,))
+    conn.commit()
+    interrupted = brain.recover(conn, utcnow())
+    if interrupted:
+        log.warning("%d model job(s) were interrupted by the last shutdown", interrupted)
     if profile.seed(conn, cfg.profile_seed, utcnow()):
         log.info("profile seeded from %s", cfg.profile_seed)
     embedder = FastEmbedder(cfg.model_cache)

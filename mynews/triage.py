@@ -41,9 +41,8 @@ SCHEMA = {
             "summary": {"type": "string"},
             "why_it_matters": {"type": "string"},
             "concepts": {"type": "array", "items": {"type": "string"}},
-            "muted": {"type": "boolean"},
         },
-        "required": ["id", "significance", "signals", "summary", "why_it_matters", "concepts", "muted"],
+        "required": ["id", "significance", "signals", "summary", "why_it_matters", "concepts"],
     }}},
     "required": ["items"],
 }
@@ -62,7 +61,6 @@ SYSTEM = (
     "- why_it_matters: one sentence on the consequence, for a non-expert.\n"
     "- concepts: up to 3 specific terms a smart non-expert may need explained (a technique, "
     "law, institution or mechanism named by its usual encyclopedia title). Empty if none.\n"
-    "- muted: true only if the story falls under one of the reader's muted topics.\n"
     "Return every story id exactly once."
 )
 
@@ -85,13 +83,9 @@ class Triage:
             f"AS text FROM stories s WHERE s.id IN ({marks}) AND s.triaged_at IS NULL", ids).fetchall()
         if not rows:
             return None
-        mutes = [r["text"] for r in conn.execute(
-            "SELECT text FROM profile_entries WHERE kind = 'mute' AND status = 'active'")]
         stories = [{"id": r["id"], "title": r["title"], "text": (r["text"] or "")[:500],
                     "outlets": r["n_domains"], "lane": r["lane"]} for r in rows]
-        prompt = (f"Muted topics: {json.dumps(mutes, ensure_ascii=False)}\n"
-                  f"Stories:\n{json.dumps(stories, ensure_ascii=False)}")
-        return prompt, SYSTEM, SCHEMA
+        return f"Stories:\n{json.dumps(stories, ensure_ascii=False)}", SYSTEM, SCHEMA
 
     def apply(self, conn: sqlite3.Connection, payload: dict, data: dict) -> None:
         asked = {i for i in payload.get("story_ids", []) if isinstance(i, int)}
@@ -103,14 +97,16 @@ class Triage:
                 continue  # the model may only speak about stories it was shown, once each
             seen.add(sid)
             concepts = brain.as_str_list(item.get("concepts"), 3, 80)
+            # Triage describes a story; it never hides one. Hiding needs a muted topic, a
+            # similarity suspicion and a dedicated check (MuteCheck below), so one hostile
+            # headline in a batch cannot make the others disappear.
             conn.execute(
                 "UPDATE stories SET triaged_at = ?, significance = ?, signals = ?, brief = ?, "
-                "why = ?, concepts = ?, muted = CASE WHEN ? THEN 2 ELSE 0 END, mute_checked = 1 "
-                "WHERE id = ? AND triaged_at IS NULL",
+                "why = ?, concepts = ? WHERE id = ? AND triaged_at IS NULL",
                 (stamp, brain.as_int(item.get("significance"), 0, 10, 0),
                  json.dumps(brain.as_enum_list(item.get("signals"), SIGNAL_NAMES, 4)),
                  brain.as_str(item.get("summary"), 600), brain.as_str(item.get("why_it_matters"), 300),
-                 json.dumps(concepts), 1 if item.get("muted") is True else 0, sid))
+                 json.dumps(concepts), sid))
             for name in concepts:
                 conn.execute("INSERT OR IGNORE INTO concepts (key, name) VALUES (?, ?)",
                              (concept_key(name), name))
@@ -122,15 +118,7 @@ class Triage:
 
 def plan(conn: sqlite3.Connection, now: datetime) -> int | None:
     """Queue one triage batch when the gap, the daily cap and the shortlist allow it."""
-    day = iso(now)[:10] + "T00:00:00Z"
-    recent = conn.execute(
-        "SELECT count(*) AS today, max(created_at) AS last FROM llm_jobs "
-        "WHERE kind = 'triage' AND created_at >= ?", (day,)).fetchone()
-    if recent["today"] >= tuning.TRIAGE_DAILY_CAP:
-        return None
-    if recent["last"] and recent["last"] > iso(now - timedelta(minutes=tuning.TRIAGE_MIN_GAP_MINUTES)):
-        return None
-    if conn.execute("SELECT 1 FROM llm_jobs WHERE kind = 'triage' AND status = 'queued'").fetchone():
+    if not brain.may_plan(conn, "triage", now, tuning.TRIAGE_MIN_GAP_MINUTES, tuning.TRIAGE_DAILY_CAP):
         return None
     cutoff = iso(now - timedelta(hours=tuning.TRIAGE_WINDOW_HOURS))
     ids = [r[0] for r in conn.execute(
@@ -195,14 +183,8 @@ class MuteCheck:
 
 
 def plan_mute_check(conn: sqlite3.Connection, now: datetime) -> int | None:
-    day = iso(now)[:10] + "T00:00:00Z"
-    recent = conn.execute("SELECT count(*) AS today, max(created_at) AS last FROM llm_jobs "
-                          "WHERE kind = 'mute_check' AND created_at >= ?", (day,)).fetchone()
-    if recent["today"] >= tuning.MUTE_CHECK_DAILY_CAP:
-        return None
-    if recent["last"] and recent["last"] > iso(now - timedelta(minutes=tuning.MUTE_CHECK_MIN_GAP_MINUTES)):
-        return None
-    if conn.execute("SELECT 1 FROM llm_jobs WHERE kind = 'mute_check' AND status = 'queued'").fetchone():
+    if not brain.may_plan(conn, "mute_check", now, tuning.MUTE_CHECK_MIN_GAP_MINUTES,
+                          tuning.MUTE_CHECK_DAILY_CAP):
         return None
     rows = conn.execute(
         "SELECT id, first_seen_at FROM stories WHERE muted = 1 AND mute_checked = 0 "

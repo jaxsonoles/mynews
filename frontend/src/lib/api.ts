@@ -42,6 +42,19 @@ export type Story = {
   items: StoryItem[]
 }
 
+export type Block = { t: "p" | "h" | "li" | "q"; x: string }
+
+export type Reading = {
+  story: Story
+  status: "ok" | "partial" | "empty" | "unavailable" | "error"
+  title: string
+  byline: string
+  blocks: Block[]
+  words: number
+  source: { item_id: number; domain: string; url: string; published_at: string } | null
+  outlets: { item_id: number; domain: string; title: string }[]
+}
+
 export type RecentPage = { stories: Story[]; next_cursor: string | null; latest_id: number }
 
 export type SourceHealth = {
@@ -121,9 +134,79 @@ export const api = {
     request<{ id: number }>("/api/profile", json("POST", { kind, text })),
   patchProfile: (id: number, patch: { text?: string; weight?: number; status?: string }) =>
     request<{ ok: boolean }>(`/api/profile/${id}`, json("PATCH", patch)),
-  event: (kind: "open" | "video", storyId: number, surface: string, position: number) =>
+  read: (id: number, item: number | null) =>
+    request<Reading>(`/api/stories/${id}/read${query({ item })}`),
+  event: (
+    kind: "open" | "video" | "read",
+    storyId: number,
+    surface: string,
+    position: number,
+    seconds?: number
+  ) =>
     request<void>("/api/events", {
-      ...json("POST", { kind, story_id: storyId, surface, position }),
+      ...json("POST", { kind, story_id: storyId, surface, position, seconds }),
       keepalive: true,
     }).catch(() => undefined),
+}
+
+export type IdeaStatus = "spark" | "thesis" | "validating" | "started" | "parked" | "killed"
+
+export type Idea = {
+  id: number
+  title: string
+  pitch: string
+  problem: string
+  who: string
+  why_now: string
+  build: string
+  first_slice: string
+  twist: string
+  chain: string
+  lens: "collision" | "need" | "two_steps" | "transplant" | ""
+  obviousness: number
+  status: IdeaStatus
+  kill_reason: string
+  created_at: string
+  surfaced_on: string | null
+  judged: boolean
+  crowdedness: string
+  neighbours: { kind: string; source: string; title: string; url: string; meta: string }[]
+  scores: Record<string, { score: number; evidence: string }>
+  gates: string[]
+  objection: string
+  cheapest_test: string
+  fit: number | null
+  searches: {
+    run: number
+    failed: number
+    sources: string[]
+    results: number
+    log: { source: string; query: string | null; ok: boolean; hits: number }[]
+  }
+  stories: { id: number; title: string; url: string | null }[]
+}
+
+export const ideasApi = {
+  list: () =>
+    request<{
+      ideas: Idea[]
+      last_run: {
+        lens: string
+        at: string
+        drafts: number
+        proposed: number
+        kept: number
+        obvious: number
+        duplicate: number
+      } | null
+      limits: { sparks_per_day: number; validating: number }
+    }>("/api/ideas"),
+  setStatus: async (id: number, status: IdeaStatus, reason = "") => {
+    const res = await fetch(`/api/ideas/${id}`, json("PATCH", { status, reason }))
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      throw new Error(typeof body?.detail === "string" ? body.detail : `${res.status}`)
+    }
+  },
+  signals: () => request<{ stories: Story[] }>("/api/signals"),
 }

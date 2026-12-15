@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 
 import numpy as np
 
-from . import rank, trust, tuning
+from . import brain, rank, trust, tuning
 from .cluster import unpack
 from .profile import load_probes
 from .timeutil import iso, parse
@@ -20,25 +20,64 @@ from .timeutil import iso, parse
 MUTE_SUSPECT, MUTE_CONFIRMED = 1, 2
 
 
+# The vector that stands for a story: the mean of its similarity-clustered members, or
+# the first item's vector for one-of-a-kind stories (papers, launches).
+_VEC_COLS = ("s.vec_sum, s.n_vec, (SELECT vec FROM items WHERE story_id = s.id AND vec IS NOT NULL "
+             "ORDER BY id LIMIT 1) AS first_vec")
+_FEEDBACK_COLS = "s.vote, s.dismissed, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved"
+
+
+def story_vec(r: sqlite3.Row) -> np.ndarray | None:
+    raw = r["vec_sum"] if r["n_vec"] else r["first_vec"]
+    if raw is None:
+        return None
+    v = unpack(raw).astype(np.float64)
+    norm = float(np.linalg.norm(v))
+    return v / norm if len(v) == tuning.EMBED_DIM and norm > 0 else None
+
+
+def _with_vecs(rows) -> tuple[list, np.ndarray]:
+    kept, vecs = [], []
+    for r in rows:
+        v = story_vec(r)
+        if v is not None:
+            kept.append(r)
+            vecs.append(v)
+    return kept, (np.stack(vecs) if vecs else np.zeros((0, tuning.EMBED_DIM)))
+
+
 def _load(conn: sqlite3.Connection, now: datetime):
     """Recent stories that have a vector, as (rows, matrix of unit vectors)."""
     cutoff = iso(now - timedelta(hours=tuning.RANK_WINDOW_HOURS))
-    rows, vecs = [], []
-    for r in conn.execute(
-            "SELECT s.id, s.lane, s.last_item_at, s.n_domains, s.significance, s.muted, s.mute_checked, s.vote, "
-            "s.dismissed, s.vec_sum, s.n_vec, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved, "
-            "(SELECT vec FROM items WHERE story_id = s.id AND vec IS NOT NULL ORDER BY id LIMIT 1) "
-            "AS first_vec FROM stories s WHERE s.last_item_at >= ? AND s.merged_into IS NULL", (cutoff,)):
-        raw = r["vec_sum"] if r["n_vec"] else r["first_vec"]
-        if raw is None:
-            continue
-        v = unpack(raw).astype(np.float64)
-        norm = float(np.linalg.norm(v))
-        if len(v) != tuning.EMBED_DIM or norm == 0:
-            continue
-        rows.append(r)
-        vecs.append(v / norm)
-    return rows, (np.stack(vecs) if vecs else np.zeros((0, tuning.EMBED_DIM)))
+    return _with_vecs(conn.execute(
+        f"SELECT s.id, s.lane, s.last_item_at, s.n_domains, s.significance, s.muted, s.mute_checked, "
+        f"{_FEEDBACK_COLS}, {_VEC_COLS} FROM stories s "
+        f"WHERE s.last_item_at >= ? AND s.merged_into IS NULL", (cutoff,)).fetchall())
+
+
+# Mild, implicit interest: opening the original article, or reading in the app for a while.
+ENGAGED = (f"(kind = 'open' OR (kind = 'read' AND json_extract(meta, '$.seconds') >= "
+           f"{tuning.READ_SECONDS_FOR_INTEREST}))")
+
+
+def _opened(conn: sqlite3.Connection) -> set[int]:
+    return {r[0] for r in conn.execute(
+        f"SELECT DISTINCT story_id FROM events WHERE story_id IS NOT NULL AND {ENGAGED}")}
+
+
+def _feedback(conn: sqlite3.Connection):
+    """Every story the reader has reacted to, however old, oldest reaction first.
+
+    The ids come from three small indexed lookups inside the query (not bound one by
+    one: SQLite caps bound parameters at 32,766, and passing that would stop ranking).
+    """
+    return _with_vecs(conn.execute(
+        f"SELECT s.id, {_FEEDBACK_COLS}, {_VEC_COLS}, coalesce((SELECT max(ts) FROM events "
+        f"WHERE story_id = s.id AND (kind IN ('up', 'down', 'save', 'dismiss') OR {ENGAGED})), "
+        f"s.first_seen_at) AS reacted_at FROM stories s WHERE s.merged_into IS NULL AND s.id IN ("
+        f"SELECT id FROM stories WHERE vote != 0 OR dismissed = 1 UNION SELECT story_id FROM saved "
+        f"UNION SELECT story_id FROM events WHERE story_id IS NOT NULL AND {ENGAGED}) "
+        f"ORDER BY reacted_at, s.id").fetchall())
 
 
 def _item_signals(conn: sqlite3.Connection, now: datetime):
@@ -53,21 +92,12 @@ def _item_signals(conn: sqlite3.Connection, now: datetime):
         domains.setdefault(r["story_id"], set()).add(r["domain"])
         if r["published_at"] >= fresh:
             recent[r["story_id"]] = recent.get(r["story_id"], 0) + 1
-        try:
-            extra = json.loads(r["extra"])
-        except ValueError:
-            continue
-        if not isinstance(extra, dict):
-            continue
+        extra = brain.json_dict(r["extra"])
         for key in ("points", "upvotes", "likes"):
             v = extra.get(key)
             if isinstance(v, int) and not isinstance(v, bool) and v > points.get(r["story_id"], 0):
                 points[r["story_id"]] = v
     return {sid: trust.coverage(d) for sid, d in domains.items()}, points, recent
-
-
-def _opened(conn: sqlite3.Connection) -> set[int]:
-    return {r[0] for r in conn.execute("SELECT DISTINCT story_id FROM events WHERE kind = 'open'")}
 
 
 def labels_for(rows, opened: set[int]) -> tuple[np.ndarray, np.ndarray]:
@@ -85,29 +115,52 @@ def labels_for(rows, opened: set[int]) -> tuple[np.ndarray, np.ndarray]:
     return y, w
 
 
-def learn(vecs: np.ndarray, y: np.ndarray, w: np.ndarray, seed: int) -> tuple[np.ndarray | None, dict]:
-    """Fit the personal model when there is enough feedback. Returns (weights, stats)."""
-    labelled = w > 0
-    pos, neg = int((labelled & (y > 0.5)).sum()), int((labelled & (y <= 0.5)).sum())
-    stats = {"labels": pos + neg, "positive": pos, "negative": neg, "active": False, "auc": None}
+_cache: dict = {}  # the last fitted model, keyed by the feedback it was fitted on
+
+
+def _fit(vecs: np.ndarray, y: np.ndarray, w: np.ndarray, background: np.ndarray) -> np.ndarray:
+    # Unlabelled stories as weak negatives keep the model from deciding that everything
+    # resembling the handful of labelled stories is wanted.
+    x = np.vstack([vecs, background]) if len(background) else vecs
+    return rank.train_logistic(x, np.concatenate([y, np.zeros(len(background))]),
+                               np.concatenate([w, np.full(len(background), 0.1)]))
+
+
+def learn(vecs: np.ndarray, y: np.ndarray, w: np.ndarray, background: np.ndarray,
+          seed: int) -> tuple[np.ndarray | None, dict]:
+    """Fit the personal model on all feedback ever given. Returns (weights, stats).
+
+    `vecs`, `y`, `w` are the reacted-to stories in the order the reader reacted.
+    `background` is unlabelled recent stories. The AUC is an honest check: the same
+    recipe fitted on the older two thirds of the feedback, scored on the newest third.
+    """
+    pos, neg = int((y > 0.5).sum()), int((y <= 0.5).sum())
+    stats = {"labels": pos + neg, "positive": pos, "negative": neg, "active": False, "auc": None,
+             "auc_on": 0}
     if pos + neg < tuning.CLASSIFIER_MIN_LABELS or pos < 5 or neg < 5:
         return None, stats
-    # A sample of unlabelled stories as weak negatives keeps the model from deciding that
-    # everything resembling the handful of labelled stories is wanted.
+    # Keyed on the feedback only. The background sample is whatever was recent when the
+    # model was last fitted; refitting every time a new story arrives would cost a fit a
+    # minute for no real change, so within a day the model moves only when feedback does.
+    key = (vecs.tobytes(), y.tobytes(), w.tobytes(), seed)
+    if _cache.get("key") == key:
+        return _cache["model"], _cache["stats"]
     rng = random.Random(seed)
-    background = [i for i in range(len(w)) if not labelled[i]]
-    extra = rng.sample(background, min(200, len(background)))
-    idx = np.concatenate([np.flatnonzero(labelled), np.asarray(extra, dtype=int)])
-    weights = np.concatenate([w[labelled], np.full(len(extra), 0.1)])
-    model = rank.train_logistic(vecs[idx], y[idx], weights)
-    # Honest check: fit on the older two thirds of the labels, score the newest third.
-    lab = np.flatnonzero(labelled)
-    cut = (2 * len(lab)) // 3
-    held = lab[cut:]
-    if len(set(y[lab[:cut]].tolist())) == 2 and len(set(y[held].tolist())) == 2:
-        early = rank.train_logistic(vecs[lab[:cut]], y[lab[:cut]], w[lab[:cut]])
+    bg = background[rng.sample(range(len(background)), min(200, len(background)))] \
+        if len(background) else background
+    model = _fit(vecs, y, w, bg)
+    cut = (2 * len(y)) // 3
+    held = slice(cut, len(y))
+    newest = y[held]
+    # Reported only when it means something: at least eight held-out stories with at
+    # least two of each kind, and both kinds to learn from before them.
+    if (len(newest) >= 8 and min((newest > 0.5).sum(), (newest <= 0.5).sum()) >= 2
+            and len(set(y[:cut].tolist())) == 2):
+        early = _fit(vecs[:cut], y[:cut], w[:cut], bg)
         stats["auc"] = round(rank.auc(rank.predict_logistic(early, vecs[held]), y[held]), 3)
+        stats["auc_on"] = len(y) - cut
     stats["active"] = True
+    _cache.update(key=key, model=model, stats=stats)
     return model, stats
 
 
@@ -119,8 +172,12 @@ def tick(conn: sqlite3.Connection, now: datetime) -> int:
     probes = load_probes(conn, tuning.EMBED_DIM)
     rel = rank.relevance(vecs, probes.pos_vecs.astype(np.float64), probes.pos_weights,
                          probes.mute_vecs.astype(np.float64), probes.anti_vecs.astype(np.float64))
-    y, w = labels_for(rows, _opened(conn))
-    model, stats = learn(vecs, y, w, seed=now.toordinal())
+    opened = _opened(conn)
+    fb_rows, fb_vecs = _feedback(conn)
+    fb_y, fb_w = labels_for(fb_rows, opened)
+    _, window_w = labels_for(rows, opened)
+    model, stats = learn(fb_vecs, fb_y, fb_w, vecs[window_w == 0], seed=now.toordinal())
+    stats = dict(stats)
     score = rel.score
     if model is not None:
         b = tuning.CLASSIFIER_BLEND
@@ -149,9 +206,8 @@ def tick(conn: sqlite3.Connection, now: datetime) -> int:
 def top(conn: sqlite3.Connection, now: datetime) -> list[tuple[int, str]]:
     """Today's Top: (story id, slot label) in display order."""
     cutoff = iso(now - timedelta(hours=tuning.RANK_WINDOW_HOURS))
-    base = ("SELECT s.id, s.lane, s.top_score, s.relevance, s.impact, s.muted, s.vec_sum, s.n_vec, "
-            "(SELECT vec FROM items WHERE story_id = s.id AND vec IS NOT NULL ORDER BY id LIMIT 1) "
-            "AS first_vec FROM stories s WHERE s.last_item_at >= ? AND s.top_score IS NOT NULL "
+    base = (f"SELECT s.id, s.lane, s.top_score, s.relevance, s.impact, s.muted, {_VEC_COLS} "
+            "FROM stories s WHERE s.last_item_at >= ? AND s.top_score IS NOT NULL "
             "AND s.merged_into IS NULL "
             "AND s.dismissed = 0 AND s.vote >= 0 ")
     seen: dict[int, rank.Candidate] = {}
@@ -159,12 +215,6 @@ def top(conn: sqlite3.Connection, now: datetime) -> list[tuple[int, str]]:
         for r in conn.execute(base + f"ORDER BY {order} LIMIT ?", (cutoff, limit)):
             if r["id"] in seen:
                 continue
-            raw = r["vec_sum"] if r["n_vec"] else r["first_vec"]
-            vec = None
-            if raw is not None:
-                v = unpack(raw).astype(np.float64)
-                norm = float(np.linalg.norm(v))
-                vec = v / norm if norm > 0 else None
             seen[r["id"]] = rank.Candidate(r["id"], r["lane"], r["top_score"], r["relevance"],
-                                           r["impact"], bool(r["muted"]), vec)
+                                           r["impact"], bool(r["muted"]), story_vec(r))
     return rank.assemble_top(list(seen.values()), seed=now.toordinal())

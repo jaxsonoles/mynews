@@ -179,15 +179,16 @@ def test_doubling_a_rows_weight_equals_repeating_the_row(data):
 
 @st.composite
 def candidates(draw):
-    n = draw(st.integers(0, 60))
-    out = []
-    for i in range(n):
-        v = draw(arrays(np.float64, (DIM,), elements=st.floats(-1, 1, allow_nan=False)))
-        norm = np.linalg.norm(v)
-        out.append(Candidate(
-            id=i + 1, lane=draw(st.sampled_from(LANES)), score=draw(unit01), relevance=draw(unit01),
-            impact=draw(unit01), muted=draw(st.booleans()), vec=v / norm if norm > 1e-3 else None))
-    return out
+    """Stories for Top. Scores are drawn; the vectors come from one drawn seed, because
+    drawing 60 x 8 floats one at a time made these the slowest tests in the suite."""
+    rows = draw(st.lists(st.tuples(st.sampled_from(LANES), unit01, unit01, unit01, st.booleans(),
+                                   st.booleans()), max_size=60))
+    rng = np.random.default_rng(draw(st.integers(0, 2**32 - 1)))
+    vecs = rng.normal(size=(len(rows), DIM))
+    vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
+    return [Candidate(id=i + 1, lane=lane, score=score, relevance=rel, impact=imp, muted=muted,
+                      vec=vecs[i] if has_vec else None)
+            for i, (lane, score, rel, imp, muted, has_vec) in enumerate(rows)]
 
 
 @given(candidates(), st.integers(0, 10**6))

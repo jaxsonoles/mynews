@@ -48,13 +48,7 @@ export function StoryCard({ story, surface, position }: Props) {
       </div>
 
       <h2 className="text-base leading-snug font-medium text-balance">
-        <a
-          href={lead?.url}
-          target="_blank"
-          rel="noreferrer"
-          className="underline-offset-4 hover:underline"
-          onClick={() => api.event("open", story.id, surface, position)}
-        >
+        <a href={`#read/${story.id}`} className="underline-offset-4 hover:underline">
           {story.title}
         </a>
       </h2>

@@ -1,19 +1,24 @@
-"""HTTP API and static frontend. Reads the database only; no model, no network."""
+"""HTTP API and static frontend. No model calls. Its only outbound request is the
+reader fetching an article that was opened (mynews/reader.py)."""
 import asyncio
 import json
+import time
+from contextlib import asynccontextmanager
 import re
 import sqlite3
 from pathlib import Path
 from typing import Iterator
 from urllib.parse import quote_plus
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import brain, explain, merge, profile, ranker, trust, tuning
+from . import brain, explain, ideas, merge, profile, ranker, reader, trust, tuning
 from .config import Config, load
 from .db import connect, open_db
+from .fetch import Fetcher
 from .timeutil import iso, now as utcnow
 
 LANES = ("ai", "labs", "analysis", "papers", "code", "world", "ideas")
@@ -43,11 +48,17 @@ class ProfilePatch(BaseModel):
     status: str | None = Field(default=None, pattern="^(active|dismissed)$")
 
 
+class IdeaPatch(BaseModel):
+    status: str = Field(pattern="^(" + "|".join(ideas.STATUSES) + ")$")
+    reason: str = Field(default="", max_length=300)
+
+
 class EventIn(BaseModel):
-    kind: str = Field(pattern=r"^(open|video|impression)$")
+    kind: str = Field(pattern=r"^(open|video|read)$")
     story_id: int
     surface: str = Field(default="", max_length=20)
     position: int | None = Field(default=None, ge=0)
+    seconds: int | None = Field(default=None, ge=0, le=86_400)   # for "read": time spent in the reader
 
 
 def encode_cursor(sort_ts: str, story_id: int) -> str:
@@ -81,14 +92,6 @@ def recent_page(conn: sqlite3.Connection, lane: str | None, before: tuple[str, i
     return conn.execute(sql, (*args, limit)).fetchall()
 
 
-def _json_list(text: str | None) -> list:
-    try:
-        value = json.loads(text or "[]")
-    except ValueError:
-        return []
-    return value if isinstance(value, list) else []
-
-
 def story_json(conn: sqlite3.Connection, s: sqlite3.Row, slot: str | None = None) -> dict:
     rows = conn.execute(
         "SELECT source_id, url, domain, title, summary, published_at, extra FROM items "
@@ -109,8 +112,8 @@ def story_json(conn: sqlite3.Connection, s: sqlite3.Row, slot: str | None = None
         "saved": bool(s["saved"]), "vote": s["vote"],
         "summary": s["brief"] or next((r["summary"] for r in rows if r["summary"]), ""),
         "summarised": bool(s["brief"]), "why": s["why"] or "",
-        "signals": _json_list(s["signals"]), "significance": s["significance"],
-        "concepts": explain.cards(conn, [c for c in _json_list(s["concepts"]) if isinstance(c, str)]),
+        "signals": brain.json_list(s["signals"]), "significance": s["significance"],
+        "concepts": explain.cards(conn, [c for c in brain.json_list(s["concepts"]) if isinstance(c, str)]),
         "reliability": trust.label(domains),
         "relevance": s["relevance"], "impact": s["impact"], "match": match, "slot": slot,
         "video_url": "https://www.youtube.com/results?search_query=" + quote_plus(s["title"]),
@@ -123,10 +126,52 @@ def story_json(conn: sqlite3.Connection, s: sqlite3.Row, slot: str | None = None
 STORY = "SELECT s.*, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved FROM stories s "
 
 
+def idea_json(conn: sqlite3.Connection, r: sqlite3.Row) -> dict:
+    stories = conn.execute(
+        "SELECT s.id, s.title, (SELECT url FROM items WHERE story_id = s.id ORDER BY id LIMIT 1) AS url "
+        "FROM stories s JOIN idea_stories x ON x.story_id = s.id WHERE x.idea_id = ? ORDER BY s.id",
+        (r["id"],)).fetchall()
+    log = [e for e in brain.json_list(r["search_log"]) if isinstance(e, dict)]
+    return {
+        "id": r["id"], "title": r["title"], "pitch": r["pitch"], "problem": r["problem"],
+        "who": r["who"], "why_now": r["why_now"], "build": r["build"], "first_slice": r["first_slice"],
+        "twist": r["twist"], "chain": r["chain"], "lens": r["lens"],
+        "obviousness": max(r["obviousness"], r["judge_obviousness"] or 0), "status": r["status"],
+        "kill_reason": r["kill_reason"], "created_at": r["created_at"], "surfaced_on": r["surfaced_on"],
+        "judged": r["judged_at"] is not None and r["fit"] is not None, "crowdedness": r["crowdedness"],
+        "neighbours": brain.json_list(r["neighbours"]), "scores": brain.json_dict(r["scores"]),
+        "gates": brain.json_list(r["gates"]), "objection": r["objection"],
+        "cheapest_test": r["cheapest_test"], "fit": r["fit"],
+        "searches": {"run": len(log), "failed": sum(1 for e in log if not e.get("ok")),
+                     "sources": sorted({e.get("source") for e in log if isinstance(e.get("source"), str)}),
+                     "results": len(brain.json_list(r["candidates"])),
+                     # Rule 6: the search log is shown, query by query, not summarised away.
+                     "log": [{"source": e.get("source"), "query": e.get("query"), "ok": bool(e.get("ok")),
+                              "hits": e.get("hits", 0)} for e in log]},
+        "stories": [dict(s) for s in stories],
+    }
+
+
+def touch_ranking(conn: sqlite3.Connection) -> None:
+    """Ask the worker to re-rank soon: the reader just told us something about what they want."""
+    conn.execute("INSERT INTO kv (key, value) VALUES ('rank_dirty', ?) ON CONFLICT (key) "
+                 "DO UPDATE SET value = excluded.value", (iso(utcnow()) + str(time.monotonic_ns()),))
+
+
 def create_app(cfg: Config | None = None) -> FastAPI:
     cfg = cfg or load()
     open_db(cfg.db_path).close()  # run migrations once, up front
-    app = FastAPI(title="MyNews", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # The reader is the API's only outbound traffic: fetching an article the owner opened.
+        async with httpx.AsyncClient(headers={"User-Agent": cfg.user_agent}, timeout=20,
+                                     follow_redirects=True) as client:
+            app.state.fetcher = Fetcher(client)
+            yield
+
+    app = FastAPI(title="MyNews", docs_url="/api/docs", openapi_url="/api/openapi.json",
+                  lifespan=lifespan)
 
     def db() -> Iterator[sqlite3.Connection]:
         conn = connect(cfg.db_path)
@@ -176,6 +221,31 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def story(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
         return story_json(conn, get_story(conn, story_id))
 
+    @app.get("/api/stories/{story_id}/read")
+    async def read(story_id: int, item: int | None = Query(None, ge=1)) -> dict:
+        """The story as an article to read in the app: the most trusted outlet that serves
+        its full text, with the other outlets offered as alternatives."""
+        conn = connect(cfg.db_path)
+        try:
+            story = get_story(conn, story_id)
+            try:
+                used, art, options = await asyncio.wait_for(
+                    reader.read_story(conn, app.state.fetcher, story["id"], utcnow(), item),
+                    tuning.READER_TOTAL_SECONDS)
+            except TimeoutError:
+                # Never leave the reader waiting on slow publishers: answer with the summary.
+                used, art, options = None, reader.Article("unavailable"), reader.candidates(conn, story["id"])
+            return {
+                "story": story_json(conn, story),
+                "status": art.status, "title": art.title, "byline": art.byline, "blocks": art.blocks,
+                "words": art.words,
+                "source": {"item_id": used["id"], "domain": used["domain"], "url": used["url"],
+                           "published_at": used["published_at"]} if used is not None else None,
+                "outlets": [{"item_id": o["id"], "domain": o["domain"], "title": o["title"]} for o in options],
+            }
+        finally:
+            conn.close()
+
     @app.put("/api/stories/{story_id}/saved")
     def save(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
         story_id = get_story(conn, story_id)["id"]
@@ -183,6 +253,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                      (story_id, iso(utcnow())))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'save', ?)",
                      (iso(utcnow()), story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"saved": True}
 
@@ -192,13 +263,15 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn.execute("DELETE FROM saved WHERE story_id = ?", (story_id,))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'unsave', ?)",
                      (iso(utcnow()), story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"saved": False}
 
     @app.get("/api/saved")
     def saved(conn: sqlite3.Connection = Depends(db)) -> dict:
         rows = conn.execute(
-            "SELECT s.*, 1 AS saved FROM stories s JOIN saved v ON v.story_id = s.id "
+            # CROSS JOIN fixes the order: start from the few saved rows, not a scan of stories.
+            "SELECT s.*, 1 AS saved FROM saved v CROSS JOIN stories s ON s.id = v.story_id "
             "WHERE s.merged_into IS NULL "
             "ORDER BY v.saved_at DESC, s.id DESC").fetchall()
         return {"stories": [story_json(conn, r) for r in rows]}
@@ -239,6 +312,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn.execute("UPDATE stories SET vote = ? WHERE id = ?", (body.value, story_id))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, ?, ?)",
                      (iso(utcnow()), {1: "up", -1: "down", 0: "unvote"}[body.value], story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"vote": body.value}
 
@@ -248,6 +322,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn.execute("UPDATE stories SET dismissed = 1 WHERE id = ?", (story_id,))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'dismiss', ?)",
                      (iso(utcnow()), story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"dismissed": True}
 
@@ -255,6 +330,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def restore(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
         story_id = merge.resolve(conn, story_id)
         conn.execute("UPDATE stories SET dismissed = 0 WHERE id = ?", (story_id,))
+        touch_ranking(conn)
         conn.commit()
         return {"dismissed": False}
 
@@ -286,6 +362,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             conn.execute("UPDATE profile_entries SET weight = ? WHERE id = ?", (body.weight, entry_id))
         if body.status is not None:
             conn.execute("UPDATE profile_entries SET status = ? WHERE id = ?", (body.status, entry_id))
+        touch_ranking(conn)
         conn.commit()
         return {"ok": True}
 
@@ -309,11 +386,48 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "learning": json.loads(stats[0]) if stats else None,
         }
 
+    @app.get("/api/ideas")
+    def list_ideas(conn: sqlite3.Connection = Depends(db)) -> dict:
+        rows = conn.execute("SELECT * FROM ideas ORDER BY (surfaced_on IS NULL), surfaced_on DESC, "
+                            "fit DESC, id DESC LIMIT 300").fetchall()
+        last = conn.execute("SELECT value FROM kv WHERE key = 'ideas_last_run'").fetchone()
+        return {"ideas": [idea_json(conn, r) for r in rows],
+                "last_run": brain.json_dict(last[0]) if last else None,
+                "limits": {"sparks_per_day": tuning.IDEA_SPARKS_PER_DAY,
+                           "validating": tuning.IDEA_VALIDATING_LIMIT}}
+
+    @app.patch("/api/ideas/{idea_id}")
+    def patch_idea(idea_id: int, body: IdeaPatch, conn: sqlite3.Connection = Depends(db)) -> dict:
+        refused = ideas.set_status(conn, idea_id, body.status, body.reason, utcnow())
+        if refused == "no such idea":
+            raise HTTPException(404, refused)
+        if refused:
+            raise HTTPException(409, refused)
+        conn.commit()
+        return {"status": body.status}
+
+    @app.get("/api/ideas/{idea_id}/brief.md", response_class=PlainTextResponse)
+    def idea_brief(idea_id: int, conn: sqlite3.Connection = Depends(db)) -> PlainTextResponse:
+        row = conn.execute("SELECT * FROM ideas WHERE id = ?", (idea_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "no such idea")
+        return PlainTextResponse(ideas.brief_markdown(conn, row), media_type="text/markdown; charset=utf-8",
+                                 headers={"Content-Disposition": f'attachment; filename="idea-{idea_id}.md"'})
+
+    @app.get("/api/signals")
+    def signals(conn: sqlite3.Connection = Depends(db)) -> dict:
+        """The signal ledger: recent stories the model tagged with an opportunity signal."""
+        rows = conn.execute(
+            STORY + f"WHERE {VISIBLE} AND s.signals != '[]' AND s.triaged_at IS NOT NULL "
+            "ORDER BY s.significance DESC, s.id DESC LIMIT 60").fetchall()
+        return {"stories": [story_json(conn, r) for r in rows]}
+
     @app.post("/api/events", status_code=204)
     def event(ev: EventIn, conn: sqlite3.Connection = Depends(db)) -> None:
-        conn.execute("INSERT INTO events (ts, kind, story_id, surface, position) "
-                     "VALUES (?, ?, ?, ?, ?)",
-                     (iso(utcnow()), ev.kind, ev.story_id, ev.surface, ev.position))
+        meta = json.dumps({"seconds": ev.seconds}) if ev.seconds is not None else "{}"
+        conn.execute("INSERT INTO events (ts, kind, story_id, surface, position, meta) "
+                     "VALUES (?, ?, ?, ?, ?, ?)",
+                     (iso(utcnow()), ev.kind, merge.resolve(conn, ev.story_id), ev.surface, ev.position, meta))
         conn.commit()
 
     @app.get("/api/stream")
@@ -356,7 +470,10 @@ def mount_frontend(app: FastAPI, dist: Path) -> None:
             raise HTTPException(404)
         target = (root / path).resolve()
         if path and target.is_file() and root in target.parents:
-            return FileResponse(target)
+            # Built assets carry a content hash in their name, so they never change.
+            fixed = path.startswith("assets/")
+            return FileResponse(target, headers={
+                "Cache-Control": "public, max-age=31536000, immutable" if fixed else "no-cache"})
         if "." in path.rsplit("/", 1)[-1]:
             # A missing file must be a 404: answering a stale page's request for an old
             # script with HTML would leave it blank.

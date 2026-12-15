@@ -9,12 +9,15 @@ Run: ~/.local/bin/uv run python spikes/embed_bench.py [model ...]
 """
 import sys
 import time
+from pathlib import Path
 
 import httpx
 import numpy as np
 from fastembed import TextEmbedding
 
 UA = "MyNews/0.1 (personal feed reader)"
+# Not the library default: that is /tmp, which is RAM on this machine, and six models are 1.8 GB.
+CACHE = Path(__file__).resolve().parent.parent / "data" / "bench-models"
 CATEGORIES = ["world", "usa", "business", "tech", "science", "ai"]
 MAX_PER_CLUSTER = 8
 DEFAULT_MODELS = [
@@ -92,7 +95,7 @@ def main() -> None:
     for name in models:
         try:
             t0 = time.monotonic()
-            model = TextEmbedding(name)
+            model = TextEmbedding(name, cache_dir=str(CACHE))
             list(model.embed(["warm up"]))
             load = time.monotonic() - t0
             t0 = time.monotonic()

@@ -82,7 +82,11 @@ def relevance(story_vecs: np.ndarray, pos_vecs: np.ndarray, pos_weights: np.ndar
     if n == 0:
         return Relevance(np.zeros(0), np.zeros(0, dtype=int), np.zeros(0, dtype=bool))
     if len(pos_vecs):
-        z = zscores(story_vecs @ pos_vecs.T) * pos_weights[None, :]
+        z = zscores(story_vecs @ pos_vecs.T)
+        # Weights scale only how far a story stands ABOVE a line's average. Scaling a
+        # negative z-score too would make turning a line down lift the stories that
+        # match it least.
+        z = np.where(z > 0, z * pos_weights[None, :], z)
         best = z.argmax(axis=1)
         raw = z.max(axis=1)
     else:

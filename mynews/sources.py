@@ -89,14 +89,24 @@ def _rows(data: Any, key: str | None = None) -> list[dict]:
 
 # --- parsers ---------------------------------------------------------------
 
+_HREF = re.compile(r'''href=["\'](https?://[^"\']+)["\']''', re.I)
+
 def parse_feed(src: Source, body: bytes) -> list[RawItem]:
     feed = feedparser.parse(body)
     if feed.bozo and not feed.entries:
         raise ParseError(f"unreadable feed: {feed.get('bozo_exception')}")
     google_news = "news.google.com" in src.url
+    techmeme = "techmeme.com" in src.url
     out = []
     for e in feed.entries:
         url, title = _s(e.get("link")), clean_text(_s(e.get("title")))
+        if techmeme:
+            # Techmeme links to its own page; the article it is about is the first
+            # outside link in the description. Without it the story cannot be read
+            # in the app or matched to the same article from another source.
+            outside = next((u for u in _HREF.findall(_s(e.get("summary")))
+                            if "techmeme.com" not in u), "")
+            url = outside or url
         if not url or not title:
             continue
         summary, domain = clean_text(_s(e.get("summary")), tuning.SUMMARY_MAX_CHARS), ""

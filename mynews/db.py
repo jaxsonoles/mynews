@@ -163,6 +163,86 @@ MIGRATIONS = [
         checked_at   TEXT
     );
     """,
+    # 3 — phase 3: the idea engine
+    """
+    CREATE TABLE ideas (
+        id           INTEGER PRIMARY KEY,
+        title        TEXT NOT NULL,
+        pitch        TEXT NOT NULL,
+        problem      TEXT NOT NULL DEFAULT '',
+        who          TEXT NOT NULL DEFAULT '',
+        why_now      TEXT NOT NULL DEFAULT '',
+        build        TEXT NOT NULL DEFAULT '',
+        first_slice  TEXT NOT NULL DEFAULT '',
+        twist        TEXT NOT NULL DEFAULT '',
+        lens         TEXT NOT NULL DEFAULT '',
+        obviousness  INTEGER NOT NULL DEFAULT 50,
+        queries      TEXT NOT NULL DEFAULT '[]',
+        status       TEXT NOT NULL DEFAULT 'spark',
+        kill_reason  TEXT NOT NULL DEFAULT '',
+        created_at   TEXT NOT NULL,
+        updated_at   TEXT NOT NULL,
+        searched_at  TEXT,
+        judged_at    TEXT,
+        surfaced_on  TEXT,
+        candidates   TEXT NOT NULL DEFAULT '[]',
+        search_log   TEXT NOT NULL DEFAULT '[]',
+        crowdedness  TEXT NOT NULL DEFAULT '',
+        neighbours   TEXT NOT NULL DEFAULT '[]',
+        scores       TEXT NOT NULL DEFAULT '{}',
+        gates        TEXT NOT NULL DEFAULT '[]',
+        objection    TEXT NOT NULL DEFAULT '',
+        cheapest_test TEXT NOT NULL DEFAULT '',
+        fit          REAL,
+        vec          BLOB
+    );
+    CREATE INDEX ideas_status ON ideas (status, id);
+
+    CREATE TABLE idea_stories (
+        idea_id  INTEGER NOT NULL REFERENCES ideas (id),
+        story_id INTEGER NOT NULL REFERENCES stories (id),
+        PRIMARY KEY (idea_id, story_id)
+    );
+    """,
+    # 4 — reader cache; idea fields added after the phase 3 review
+    """
+    CREATE TABLE articles (
+        item_id    INTEGER PRIMARY KEY REFERENCES items (id),
+        url        TEXT NOT NULL,
+        status     TEXT NOT NULL,
+        title      TEXT NOT NULL DEFAULT '',
+        byline     TEXT NOT NULL DEFAULT '',
+        blocks     TEXT NOT NULL DEFAULT '[]',
+        words      INTEGER NOT NULL DEFAULT 0,
+        fetched_at TEXT NOT NULL
+    );
+    ALTER TABLE ideas ADD COLUMN chain TEXT NOT NULL DEFAULT '';
+    ALTER TABLE ideas ADD COLUMN judge_obviousness INTEGER;
+
+    -- Partial indexes for lookups that otherwise scan every story each worker pass.
+    CREATE INDEX stories_mute_suspects ON stories (id)
+        WHERE muted = 1 AND mute_checked = 0 AND merged_into IS NULL;
+    CREATE INDEX stories_feedback ON stories (id) WHERE vote != 0 OR dismissed = 1;
+    CREATE INDEX stories_triaged ON stories (id) WHERE triaged_at IS NOT NULL;
+    CREATE INDEX stories_signals ON stories (significance DESC, id DESC)
+        WHERE triaged_at IS NOT NULL AND signals != '[]';
+    CREATE INDEX llm_jobs_kind ON llm_jobs (kind, created_at);
+    CREATE INDEX events_kind ON events (kind, story_id);
+    """,
+    # 5 — obvious-idea baseline: what the fast model proposes first, to measure ideas against
+    """
+    CREATE TABLE idea_baseline (
+        id   INTEGER PRIMARY KEY,
+        day  TEXT NOT NULL,
+        text TEXT NOT NULL,
+        vec  BLOB NOT NULL
+    );
+    CREATE INDEX idea_baseline_day ON idea_baseline (day);
+    """,
+    # 6 — each new idea is compared with the day's obvious ideas before anything else
+    """
+    ALTER TABLE ideas ADD COLUMN obvious_checked INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

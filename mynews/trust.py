@@ -23,8 +23,7 @@ DOMAINS: dict[str, float] = {
     "openai.com": PRIMARY, "anthropic.com": PRIMARY, "deepmind.google": PRIMARY,
     "blog.google": PRIMARY, "research.google": PRIMARY, "mistral.ai": PRIMARY,
     "microsoft.com": PRIMARY, "machinelearning.apple.com": PRIMARY, "aws.amazon.com": PRIMARY,
-    "cloud.google.com": PRIMARY, "huggingface.co": PRIMARY, "github.com": PRIMARY,
-    "github.blog": PRIMARY, "arxiv.org": PRIMARY, "federalregister.gov": PRIMARY,
+    "cloud.google.com": PRIMARY, "github.blog": PRIMARY, "federalregister.gov": PRIMARY,
     "ec.europa.eu": PRIMARY, "openrouter.ai": PRIMARY, "nature.com": PRIMARY, "science.org": PRIMARY,
     # major newsrooms
     "nytimes.com": MAJOR, "theguardian.com": MAJOR, "washingtonpost.com": MAJOR, "wsj.com": MAJOR,
@@ -42,7 +41,11 @@ DOMAINS: dict[str, float] = {
     "theinformation.com": SPECIALIST, "ieee.org": SPECIALIST, "spectrum.ieee.org": SPECIALIST,
     "quantamagazine.org": SPECIALIST, "statnews.com": SPECIALIST, "lwn.net": SPECIALIST,
     "theregister.com": SPECIALIST, "venturebeat.com": SPECIALIST, "engadget.com": SPECIALIST,
-    # community and launch platforms
+    # preprints: the primary record of a claim, but not yet reviewed
+    "arxiv.org": SPECIALIST,
+    # community and launch platforms. Anyone can publish a repository or a model page:
+    # it is a first-hand source for that project, not established reporting.
+    "github.com": COMMUNITY, "huggingface.co": COMMUNITY,
     "news.ycombinator.com": COMMUNITY, "lobste.rs": COMMUNITY, "producthunt.com": COMMUNITY,
     "devpost.com": COMMUNITY, "reddit.com": COMMUNITY, "medium.com": COMMUNITY,
     "substack.com": COMMUNITY, "youtube.com": COMMUNITY, "x.com": COMMUNITY, "twitter.com": COMMUNITY,
