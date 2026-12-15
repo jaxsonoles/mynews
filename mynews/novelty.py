@@ -109,6 +109,7 @@ PARSERS = {"Hacker News": parse_hn, "GitHub": parse_github}
 async def search_next(conn: sqlite3.Connection, fetcher: Fetcher, now: datetime) -> int | None:
     """Run the searches for one idea that has not been searched yet. Returns its id."""
     idea = conn.execute("SELECT id, queries FROM ideas WHERE searched_at IS NULL AND status = 'spark' "
+                        "AND obvious_checked = 1 "
                         "ORDER BY id LIMIT 1").fetchone()
     if idea is None:
         return None

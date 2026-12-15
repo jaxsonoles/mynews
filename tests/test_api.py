@@ -442,8 +442,8 @@ def test_feedback_and_profile_edits_ask_for_a_prompt_re_rank():
 
     assert flag() == 0
     for act in (lambda: client.put("/api/stories/1/vote", json={"value": 1}),
-                lambda: client.put("/api/stories/1/saved"),
-                lambda: client.put("/api/stories/1/dismissed")):
+                lambda: client.put("/api/stories/1/saved"), lambda: client.delete("/api/stories/1/saved"),
+                lambda: client.put("/api/stories/1/dismissed"), lambda: client.delete("/api/stories/1/dismissed")):
         act()
         assert flag() == 1
         cleared()

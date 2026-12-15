@@ -155,6 +155,7 @@ def prune(conn: sqlite3.Connection, now: datetime) -> int:
 def handlers(embedder: Embedder) -> dict[str, brain.Handler]:
     return {"triage": triage.Triage(), "merge": merge.Judge(), "mute_check": triage.MuteCheck(),
             "baseline": ideas.Baseline(embedder), "ideate": ideas.Ideate(embedder),
+            "obvious_check": ideas.ObviousCheck(),
             "judge_ideas": ideas.Judge(),
             "profile_review": profile.Review()}
 
@@ -178,9 +179,14 @@ def rank_if_due(conn: sqlite3.Connection, now: datetime, force: bool = False) ->
            or (changed and since >= tuning.RANK_MIN_GAP_SECONDS))
     if not due:
         return 0
-    conn.execute("DELETE FROM kv WHERE key = 'rank_dirty'")
+    raised = conn.execute("SELECT value FROM kv WHERE key = 'rank_dirty'").fetchone()
     scored = ranker.tick(conn, now)
-    _ranked.update(at=now, newest_item=newest)   # only once it has succeeded: a failure retries
+    # Cleared only after the pass succeeded, and only if nobody raised it again meanwhile:
+    # a vote that lands during the pass still gets its own re-rank.
+    if raised:
+        conn.execute("DELETE FROM kv WHERE key = 'rank_dirty' AND value = ?", (raised[0],))
+    conn.commit()
+    _ranked.update(at=now, newest_item=newest)
     return scored
 
 
@@ -208,7 +214,7 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
     await step("prior art", lambda: novelty.search_next(conn, fetcher, now))
     for name, plan in (("triage", triage.plan), ("merges", merge.plan),
                        ("mute checks", triage.plan_mute_check), ("idea baseline", ideas.plan_baseline),
-                       ("ideas", ideas.plan_generation),
+                       ("ideas", ideas.plan_generation), ("obvious check", ideas.plan_obvious_check),
                        ("judging", ideas.plan_judging), ("profile review", profile.plan_review)):
         await step(f"plan {name}", lambda plan=plan: plan(conn, now))
     await step("prune", lambda: prune(conn, now))
@@ -223,6 +229,16 @@ async def run_forever(cfg: Config) -> None:
     conn = open_db(cfg.db_path)
     sources = load_sources(cfg.sources_path)
     sync_sources(conn, sources)
+    was = conn.execute("SELECT value FROM kv WHERE key = 'embed_model'").fetchone()
+    if was and was[0] != tuning.EMBED_MODEL:
+        # Old vectors cannot be compared with new ones. The profile is re-embedded now;
+        # stories keep their old vectors and drop out of matching and ranking as they age.
+        log.warning("embedding model changed from %s to %s: re-embedding the profile; "
+                    "recalibrate with spikes/calibrate_cluster.py", was[0], tuning.EMBED_MODEL)
+        conn.execute("UPDATE profile_entries SET vec = NULL")
+    conn.execute("INSERT INTO kv (key, value) VALUES ('embed_model', ?) ON CONFLICT (key) "
+                 "DO UPDATE SET value = excluded.value", (tuning.EMBED_MODEL,))
+    conn.commit()
     interrupted = brain.recover(conn, utcnow())
     if interrupted:
         log.warning("%d model job(s) were interrupted by the last shutdown", interrupted)

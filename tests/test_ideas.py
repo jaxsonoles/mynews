@@ -93,34 +93,32 @@ def test_spark_rank_prefers_fit_and_surprise(f1, f2, o1, o2, crowd):
         >= ideas.spark_rank(f1, o1, "saturated")
 
 
-EVIDENCE = dict(cited={1, 2}, n_results=6, urls={"https://www.which.co.uk/letter"})
+REF = dict(cited={1, 2}, n_results=6, urls={"https://www.which.co.uk/letter"},
+           profile_lines=["Telegram bots", "Python, FastAPI, SQLite"])
 
 
-@pytest.mark.parametrize("text,dim,ok", [
-    ("Story 1: 'the scheme has been abandoned'", "why_now", True),
-    ("stories 9 and 2 both report it", "impact", True),            # one of them is cited
-    ("result 4 shows ten similar tools", "severity", True),
-    ("https://www.which.co.uk/letter offers this free", "severity", True),
-    ("Builder profile: Telegram bots", "fit", True),
+@pytest.mark.parametrize("source,ref,dim,ok", [
+    ("story", "1", "why_now", True), ("story", "#2", "impact", True),
+    ("result", "5", "severity", True), ("web", "https://www.which.co.uk/letter", "severity", True),
+    ("web", "https://www.which.co.uk/letter/", "severity", True),
+    ("profile", "Telegram bots", "fit", True), ("profile", "fastapi", "fit", True),
     # ...and everything a careless or gaming reply might try:
-    ("Story 689 says so", "why_now", False),                        # not a story this idea cites
-    ("stories 999 and 1000", "impact", False),
-    ("result 6 proves demand", "severity", False),                  # only results 0-5 exist
-    ("see https://made-up.example/proof", "severity", False),       # a link nobody found
-    ("Builder profile: Telegram bots", "impact", False),            # the profile is evidence for fit only
-    ("unknown — nothing in the profile supports this", "fit", False),
-    ("No story 1 says so", "why_now", False),
-    ("not shown in result 2", "severity", False),
-    ("plausibly true", "impact", False), ("many people surely want this", "impact", False),
-    ("unknown", "fit", False), ("", "fit", False), ("the story is big", "impact", False)])
-def test_evidence_must_point_at_something_that_exists(text, dim, ok):
-    assert ideas.evidence_ok(text, dim, **EVIDENCE) is ok
+    ("story", "689", "why_now", False),                    # not a story this idea cites
+    ("story", "1 and 689", "why_now", False), ("story", "", "impact", False),
+    ("result", "6", "severity", False),                    # only results 0-5 exist
+    ("result", "-1", "severity", False), ("result", "4.5", "severity", False),
+    ("web", "https://made-up.example/proof", "severity", False),   # a link nobody found
+    ("profile", "Telegram bots", "impact", False),         # the profile is evidence for fit only
+    ("profile", "Rust", "fit", False), ("profile", "bot", "fit", False),   # not a line; too short to match
+    ("unknown", "story 1", "fit", False), ("made-up", "1", "fit", False), ("", "", "fit", False)])
+def test_a_reference_must_be_to_something_that_exists(source, ref, dim, ok):
+    assert ideas.reference_ok(source, ref, dim, **REF) is ok
 
 
-@given(st.text(max_size=80), st.sampled_from(sorted(ideas.DIMENSIONS)))
-def test_evidence_without_any_reference_is_never_accepted(text, dim):
-    if ideas.evidence_ok(text, dim, cited=set(), n_results=0, urls=set()):
-        assert dim == "fit" and "profile" in text.lower()
+@given(st.sampled_from(ideas.EVIDENCE_SOURCES + ("x", "")), st.text(max_size=40),
+       st.sampled_from(sorted(ideas.DIMENSIONS)))
+def test_nothing_can_be_referenced_when_nothing_exists(source, ref, dim):
+    assert ideas.reference_ok(source, ref, dim, cited=set(), n_results=0, urls=set(), profile_lines=[]) is False
 
 
 @given(st.integers(0, 4000))
@@ -357,6 +355,8 @@ def test_the_search_log_records_every_query_including_the_ones_that_failed():
     queries = ["club dues sms", "dues tracker", "treasurer app"]
     generate(conn, {"drafts": drafts(), "ideas": [idea(queries=queries)]})
     fetcher = SearchFetcher(fail=("github",))
+    assert asyncio.run(novelty.search_next(conn, fetcher, NOW)) is None   # not before the obvious check
+    conn.execute("UPDATE ideas SET obvious_checked = 1")
     assert asyncio.run(novelty.search_next(conn, fetcher, NOW)) == 1
     row = conn.execute("SELECT * FROM ideas").fetchone()
     log, cands = json.loads(row["search_log"]), json.loads(row["candidates"])
@@ -377,16 +377,20 @@ def searched(n_ideas=1, cands=None):
         {"source": "GitHub", "title": f"repo{n}", "url": f"https://github.com/x/repo{n}", "text": "", "meta": "9 stars"}
         for n in range(6)]
     log = [{"source": "Hacker News", "query": "q", "ok": True, "hits": 1}] * 6
-    conn.execute("UPDATE ideas SET candidates = ?, search_log = ?, searched_at = ?",
+    conn.execute("UPDATE ideas SET candidates = ?, search_log = ?, searched_at = ?, obvious_checked = 1",
                  (json.dumps(found), json.dumps(log), iso(NOW)))
     conn.commit()
     return conn
 
 
+def ev(score, source="story", ref="1", evidence="it says so"):
+    return {"score": score, "source": source, "ref": ref, "evidence": evidence}
+
+
 def verdict(idea_id=1, **kw):
     return {"id": idea_id, "candidates": [], "web_found": [], "known_alternatives": [],
             "dominant_incumbent": False, "obviousness": 30,
-            "scores": {d: {"score": 4, "evidence": "story 1 says so"} for d in ideas.DIMENSIONS},
+            "scores": {d: ev(4) for d in ideas.DIMENSIONS},
             "gates": [], "objection": "O", "cheapest_test": "T"} | kw
 
 
@@ -409,9 +413,9 @@ verdict_like = st.fixed_dictionaries({
     "dominant_incumbent": st.one_of(st.booleans(), junk),
     "scores": st.one_of(st.dictionaries(st.sampled_from(sorted(ideas.DIMENSIONS) + ["extra"]), st.fixed_dictionaries({
         "score": st.one_of(st.integers(-3, 9), st.none()),
-        "evidence": st.one_of(st.sampled_from(["story 1 says so", "result 2", "result 99", "story 77",
-                                               "plausibly true", "unknown", "", "no story 1 does"]),
-                              junk)}), max_size=8), junk),
+        "source": st.one_of(st.sampled_from(ideas.EVIDENCE_SOURCES), st.text(max_size=5), st.none()),
+        "ref": st.one_of(st.sampled_from(["1", "2", "77", "3", "99", "https://real.example/x", "python", ""]), junk),
+        "evidence": junk}), max_size=8), junk),
     "known_alternatives": st.one_of(st.lists(st.one_of(st.text("abc", min_size=1, max_size=9), junk), max_size=4), junk),
     "gates": junk, "objection": junk, "cheapest_test": junk, "obviousness": junk})
 
@@ -434,13 +438,16 @@ def test_no_model_output_can_break_judging_or_invent_a_neighbour(verdicts):
             assert n["url"] in urls
     scores = json.loads(row["scores"])
     assert set(scores) == set(ideas.DIMENSIONS) and row["crowdedness"] in ideas.CROWDEDNESS
-    cited = {x[0] for x in conn.execute("SELECT story_id FROM idea_stories WHERE idea_id = 1")}
-    found = urls | {n["url"] for n in json.loads(row["neighbours"]) if n["url"]} | {"https://real.example/x"}
     for dim, s in scores.items():
-        assert 1 <= s["score"] <= 5
+        assert 1 <= s["score"] <= 5 and len(s["evidence"]) <= 700
         if dim != "neglectedness":
-            assert ideas.evidence_ok(s["evidence"], dim, cited, len(urls), found) \
-                or (s["evidence"] == "unknown" and s["score"] <= 2)
+            # Either the reference was accepted and is named in the stored text, or the score is capped.
+            accepted = s["evidence"].startswith(("Story ", "Result ", "https://", "Profile line"))
+            assert accepted or (s["evidence"] == "unknown" and s["score"] <= 2)
+            if s["evidence"].startswith("Story "):
+                assert s["evidence"].split(":")[0] in ("Story 1", "Story 2")       # only cited stories
+            if s["evidence"].startswith("Result "):
+                assert int(s["evidence"].split(":")[0].split()[1]) < len(urls)
     assert set(json.loads(row["gates"])) <= set(ideas.GATES) and 1.0 <= row["fit"] <= 5.0
     assert 0 <= row["judge_obviousness"] <= 100
 
@@ -455,26 +462,41 @@ def test_the_judging_fuzz_reaches_the_storing_path():
     assert find(verdict_like, stored)["id"] == 1
 
 
-def test_a_score_needs_checkable_evidence_and_neglectedness_comes_from_what_was_found():
+def test_a_score_needs_a_reference_that_exists_and_neglectedness_comes_from_what_was_found():
     conn = searched()
-    scores = {d: {"score": 5, "evidence": "story 1"} for d in ideas.DIMENSIONS}
-    scores["severity"] = {"score": 5, "evidence": "Unknown."}
-    scores["distribution"] = {"score": 5, "evidence": ""}
-    scores["impact"] = {"score": 5, "evidence": "plausibly true"}       # asserted, not evidenced
-    scores["tractability"] = {"score": 5, "evidence": "story 689 shows it"}  # a story the idea does not cite
-    scores["why_now"] = {"score": 5, "evidence": "unknown, but result 1 hints at it"}
-    scores["neglectedness"] = {"score": 5, "evidence": "trust me, nobody has done this"}
+    profile_line = "Telegram bots"
+    from mynews import profile
+    profile.add(conn, "skill", profile_line, NOW)
+    scores = {d: ev(5) for d in ideas.DIMENSIONS}
+    scores["severity"] = ev(5, "unknown", "", "people surely want it")
+    scores["distribution"] = ev(5, "story", "689", "a story the idea does not cite")
+    scores["impact"] = ev(5, "result", "99", "a result that was never returned")
+    scores["tractability"] = ev(5, "web", "https://made-up.example", "a link nobody found")
+    scores["why_now"] = ev(5, "profile", profile_line, "the profile is not evidence for why-now")
+    scores["fit"] = ev(5, "profile", profile_line, "has built several")
+    scores["neglectedness"] = ev(5, "story", "1", "trust me, nobody has done this")
     row, = judge(conn, verdict(scores=scores, candidates=[
         {"n": 0, "kind": "direct"}, {"n": 1, "kind": "direct"}, {"n": 2, "kind": "adjacent"},
         {"n": 99, "kind": "direct"}, {"n": 3, "kind": "nonsense"}]))
     s = json.loads(row["scores"])
     capped = {"score": 2, "evidence": "unknown"}
     assert s["severity"] == s["distribution"] == s["impact"] == s["tractability"] == s["why_now"] == capped
-    assert s["fit"] == {"score": 5, "evidence": "story 1"}
+    assert s["fit"] == {"score": 5, "evidence": "Profile line “Telegram bots”: has built several"}
     assert row["crowdedness"] == "emerging" and s["neglectedness"]["score"] == 4
     assert s["neglectedness"]["evidence"].startswith("2 direct, 1 adjacent and 0 dead found with a link; 6 index")
     assert [(n["kind"], n["title"]) for n in json.loads(row["neighbours"])] == [
         ("direct", "repo0"), ("direct", "repo1"), ("adjacent", "repo2")]
+
+
+def test_a_reviewer_may_cite_a_link_it_found_and_the_same_page_is_listed_once():
+    row, = judge(searched(), verdict(
+        web_found=[{"name": "repo0 again", "url": "https://github.com/x/repo0", "kind": "direct", "what": "same repo"},
+                   {"name": "A service", "url": "https://service.example", "kind": "adjacent", "what": "w"}],
+        candidates=[{"n": 0, "kind": "direct"}],
+        scores={d: ev(4, "web", "https://service.example", "it charges for this") for d in ideas.DIMENSIONS}))
+    titles = [n["title"] for n in json.loads(row["neighbours"])]
+    assert titles == ["repo0 again", "A service"]              # repo0 from the index is not repeated
+    assert json.loads(row["scores"])["severity"]["evidence"] == "https://service.example: it charges for this"
 
 
 def test_what_the_reviewer_finds_on_the_web_counts_and_a_named_incumbent_is_never_open():
@@ -505,7 +527,7 @@ def test_what_the_reviewer_finds_on_the_web_counts_and_a_named_incumbent_is_neve
 
 def test_nothing_found_is_only_open_with_a_why_now_and_a_graveyard_is_flagged():
     row, = judge(searched(cands=[]), verdict(
-        scores={d: {"score": 2 if d == "why_now" else 4, "evidence": "story 1"} for d in ideas.DIMENSIONS}))
+        scores={d: ev(2 if d == "why_now" else 4) for d in ideas.DIMENSIONS}))
     assert row["crowdedness"] == "suspicious-empty"
     row, = judge(searched(), verdict(candidates=[{"n": n, "kind": "dead"} for n in range(4)]))
     assert (row["crowdedness"], json.loads(row["gates"])) == ("graveyard", ["tarpit"])
@@ -624,26 +646,103 @@ def test_judging_waits_until_every_idea_has_been_searched():
     assert ideas.plan_judging(conn, NOW) is None
 
 
-def test_generation_search_and_judging_run_end_to_end_through_the_queue():
-    conn = world()
-    handlers = {"ideate": ideas.Ideate(FakeEmbedder()), "judge_ideas": ideas.Judge()}
-    job = ideas.plan_generation(conn, NOW)
-    lens = lens_of(conn, job)
+def test_the_whole_idea_pipeline_runs_end_to_end_through_the_queue():
+    conn = world(baseline=False)
+    emb = FakeEmbedder()
+    handlers = {"baseline": ideas.Baseline(emb), "ideate": ideas.Ideate(emb),
+                "obvious_check": ideas.ObviousCheck(), "judge_ideas": ideas.Judge()}
+    asked = []
 
     def caller(prompt, system, schema, model, *extra):
-        assert model == tuning.LLM_STRONG
+        if "typical developer would think of FIRST" in system:
+            asked.append("baseline")
+            return brain.BrainResult({"ideas": ["A price tracker for shoppers", "A flood alert bot for residents"]})
+        if "OBVIOUS ideas" in system:
+            asked.append("obvious_check")
+            body = json.loads(prompt)
+            assert [o["idea"] for o in body["obvious_ideas"]] == ["A price tracker for shoppers",
+                                                                  "A flood alert bot for residents"]
+            ids = [p["id"] for p in body["project_ideas"]]
+            return brain.BrainResult({"items": [{"id": ids[0], "same_as": 1}, {"id": ids[1], "same_as": -1},
+                                                {"id": 999, "same_as": 0}, {"id": ids[1], "same_as": 0}]})
         if "sceptical" in system:
-            assert extra[0] == "WebSearch"
+            asked.append("judge")
+            assert model == tuning.LLM_STRONG and extra[0] == "WebSearch"
             return brain.BrainResult({"ideas": [verdict(i["id"]) for i in json.loads(prompt)["ideas"]]})
-        assert extra == ()
-        return brain.BrainResult({"drafts": drafts(), "ideas": [idea()]})
+        asked.append("ideate")
+        assert model == tuning.LLM_STRONG and extra == ()
+        return brain.BrainResult({"drafts": drafts(), "ideas": [
+            idea(title="Flood text alerts", pitch="Texts residents when the river rises."),
+            idea(title="Seed library for repair parts", pitch="Shops lend scarce parts like books.")]})
 
-    assert brain.run_next(conn, handlers, NOW, caller) == "done"
-    assert asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW)) == 1
-    ideas.plan_judging(conn, NOW)
-    assert brain.run_next(conn, handlers, NOW, caller) == "done"
-    row = conn.execute("SELECT * FROM ideas").fetchone()
-    assert row["judged_at"] and row["surfaced_on"] == iso(NOW)[:10] and row["fit"] > 3 and row["lens"] == lens
+    def tick(minutes):
+        now = NOW + timedelta(minutes=minutes)
+        for plan in (ideas.plan_baseline, ideas.plan_generation, ideas.plan_obvious_check, ideas.plan_judging):
+            plan(conn, now)
+        asyncio.run(novelty.search_next(conn, SearchFetcher(), now))
+        return brain.run_next(conn, handlers, now, caller)
+
+    for minute in range(0, 40):
+        tick(minute)
+    assert asked == ["baseline", "ideate", "obvious_check", "judge"]
+    rows = {r["title"]: r for r in conn.execute("SELECT * FROM ideas")}
+    dropped, kept = rows["Flood text alerts"], rows["Seed library for repair parts"]
+    assert dropped["status"] == "killed" and "A flood alert bot for residents" in dropped["kill_reason"]
+    assert dropped["searched_at"] is None and dropped["judged_at"] is None      # no search or strong call spent on it
+    assert kept["status"] == "spark" and kept["judged_at"] and kept["surfaced_on"] == iso(NOW)[:10] and kept["fit"] > 3
+    tally = json.loads(conn.execute("SELECT value FROM kv WHERE key = 'ideas_last_run'").fetchone()[0])
+    assert (tally["proposed"], tally["kept"], tally["obvious"]) == (2, 1, 1)
+
+
+@given(junk)
+def test_no_model_output_can_break_the_obvious_check_or_drop_an_idea_it_was_not_asked_about(data):
+    conn = world()
+    generate(conn, {"drafts": drafts(), "ideas": [
+        idea(), idea(title="Flood supply radio net", pitch="Volunteers coordinate deliveries by voice."),
+        idea(title="Seed library for repair parts", pitch="Shops lend scarce parts like books.")]}, lens="need")
+    check = ideas.ObviousCheck()
+    payload = {"idea_ids": [1, 2]}
+    assert check.build(conn, payload) is not None
+    check.apply(conn, payload, data if isinstance(data, dict) else {})
+    rows = {r["id"]: r for r in conn.execute("SELECT id, status, obvious_checked, kill_reason FROM ideas")}
+    assert (rows[3]["status"], rows[3]["obvious_checked"]) == ("spark", 0)
+    for i in (1, 2):
+        assert rows[i]["obvious_checked"] == 1 and rows[i]["status"] in ("spark", "killed")
+        assert (rows[i]["status"] == "killed") == rows[i]["kill_reason"].startswith("Dropped automatically")
+
+
+def test_without_a_baseline_new_ideas_are_released_and_an_unanswered_check_keeps_the_idea():
+    conn = world()
+    generate(conn, {"drafts": drafts(), "ideas": [idea()]})
+    conn.execute("DELETE FROM idea_baseline")
+    assert ideas.plan_obvious_check(conn, NOW) is None                      # nothing to compare with
+    assert conn.execute("SELECT obvious_checked FROM ideas").fetchone()[0] == 1
+    conn = world()
+    generate(conn, {"drafts": drafts(), "ideas": [idea()]})
+    job = ideas.plan_obvious_check(conn, NOW)
+    assert job and ideas.plan_obvious_check(conn, NOW) is None              # one is waiting
+    assert brain.run_next(conn, {"obvious_check": ideas.ObviousCheck()}, NOW,
+                          lambda *a: brain.BrainResult({"items": []})) == "done"
+    assert tuple(conn.execute("SELECT status, obvious_checked FROM ideas").fetchone()) == ("spark", 1)
+
+
+def test_a_dropped_idea_makes_room_for_the_next_and_every_drop_is_counted():
+    conn = world()
+    many = [idea(title=f"Distinct idea {i} {'w' * i}", pitch=f"Completely different pitch {i} {'z' * i} unique{i}")
+            for i in range(9)]
+    rows = generate(conn, {"drafts": drafts(), "ideas": [
+        idea(title="No stories", story_ids=[]), idea(title="Too obvious by its own rating", obviousness=99),
+        idea(), idea(), *many]}, lens="need")
+    assert len(rows) == tuning.IDEAS_PER_CALL          # the dropped ones did not use up the six places
+    tally = json.loads(conn.execute("SELECT value FROM kv WHERE key = 'ideas_last_run'").fetchone()[0])
+    assert (tally["uncited"], tally["self_rated_obvious"], tally["duplicate"], tally["kept"]) == (1, 1, 1, 6)
+
+
+def test_an_idea_below_the_minimum_fit_is_listed_but_not_put_forward():
+    low = {d: ev(2) for d in ideas.DIMENSIONS}
+    rows = judge(searched(n_ideas=2), verdict(1, scores=low), verdict(2), ids=(1, 2))
+    assert rows[0]["fit"] < tuning.IDEA_MIN_FIT_TO_SURFACE <= rows[1]["fit"]
+    assert [r["id"] for r in rows if r["surfaced_on"]] == [2]
 
 
 def test_an_idea_keeps_its_evidence_when_a_cited_story_is_merged_away():
@@ -677,8 +776,7 @@ def test_the_brief_shows_the_search_log_and_survives_damaged_fields():
     assert "Not yet checked" in ideas.brief_markdown(conn, row) and "# Idea A" in ideas.brief_markdown(conn, row)
     row, = judge(conn, verdict(candidates=[{"n": 0, "kind": "direct"}],
                                web_found=[{"name": "An incumbent", "url": "", "kind": "adjacent", "what": "w"}],
-                               scores={d: {"score": 3, "evidence": "unknown" if d == "fit" else "story 1"}
-                                       for d in ideas.DIMENSIONS}))
+                               scores={d: ev(3, "unknown" if d == "fit" else "story") for d in ideas.DIMENSIONS}))
     text = ideas.brief_markdown(conn, row)
     for part in ("Crowdedness: **emerging**", "not a guarantee", "[repo0](https://github.com/x/repo0)",
                  "An incumbent (no link)", "- Hacker News: `q` (1 results)", "## From the news to this need",

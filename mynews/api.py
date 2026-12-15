@@ -2,6 +2,7 @@
 reader fetching an article that was opened (mynews/reader.py)."""
 import asyncio
 import json
+import time
 from contextlib import asynccontextmanager
 import re
 import sqlite3
@@ -153,7 +154,8 @@ def idea_json(conn: sqlite3.Connection, r: sqlite3.Row) -> dict:
 
 def touch_ranking(conn: sqlite3.Connection) -> None:
     """Ask the worker to re-rank soon: the reader just told us something about what they want."""
-    conn.execute("INSERT OR IGNORE INTO kv (key, value) VALUES ('rank_dirty', '1')")
+    conn.execute("INSERT INTO kv (key, value) VALUES ('rank_dirty', ?) ON CONFLICT (key) "
+                 "DO UPDATE SET value = excluded.value", (iso(utcnow()) + str(time.monotonic_ns()),))
 
 
 def create_app(cfg: Config | None = None) -> FastAPI:
@@ -261,6 +263,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn.execute("DELETE FROM saved WHERE story_id = ?", (story_id,))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'unsave', ?)",
                      (iso(utcnow()), story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"saved": False}
 
@@ -327,6 +330,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def restore(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
         story_id = merge.resolve(conn, story_id)
         conn.execute("UPDATE stories SET dismissed = 0 WHERE id = ?", (story_id,))
+        touch_ranking(conn)
         conn.commit()
         return {"dismissed": False}
 

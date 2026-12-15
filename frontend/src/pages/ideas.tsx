@@ -71,7 +71,7 @@ export function Ideas() {
           <p className="pt-6 text-xs text-muted-foreground">
             Last generation ({timeAgo(ideas.data.last_run.at)}): {ideas.data.last_run.drafts} drafts,{" "}
             {ideas.data.last_run.proposed} proposed, {ideas.data.last_run.kept} kept.{" "}
-            {ideas.data.last_run.obvious} dropped for being too close to what a quick first pass
+            {ideas.data.last_run.obvious} dropped as essentially what a quick first pass
             suggested, {ideas.data.last_run.duplicate} as repeats.
           </p>
         )}

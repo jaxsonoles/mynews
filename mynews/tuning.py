@@ -111,10 +111,13 @@ IDEA_VALIDATING_LIMIT = 3
 IDEA_JUDGE_BATCH = 6
 IDEA_JUDGE_GAP_MINUTES = 20
 IDEA_JUDGE_DAILY_CAP = 3
-IDEA_OBVIOUS_COS = 0.87           # an idea this close to a baseline 'first thing anyone would
-                                  # propose' idea is dropped. Starting value, same as the
-                                  # duplicate cut; not yet calibrated on its own data.
+IDEA_OBVIOUS_COS = 0.87           # an idea worded almost like a baseline idea is dropped outright.
+                                  # Measured 2026-12-15: with this embedding model same-topic and
+                                  # unrelated ideas overlap at 0.80-0.83, so cosine only catches
+                                  # near-paraphrases (one of six). The real test is the model
+                                  # check in ideas.ObviousCheck.
 IDEA_BASELINE_DAYS = 3            # baselines from this many days are compared against
+IDEA_MIN_FIT_TO_SURFACE = 2.5     # below this an idea is listed but never put forward
 IDEA_JUDGE_OBVIOUS_MAX = 70       # the reviewer rating an idea above this keeps it off the shortlist
 IDEA_MIN_DRAFTS = 8                # with fewer drafts the "discard the obvious half" rule cannot be checked
 IDEA_CANDIDATES_MAX = 36

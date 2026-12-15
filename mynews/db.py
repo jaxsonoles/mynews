@@ -239,6 +239,10 @@ MIGRATIONS = [
     );
     CREATE INDEX idea_baseline_day ON idea_baseline (day);
     """,
+    # 6 — each new idea is compared with the day's obvious ideas before anything else
+    """
+    ALTER TABLE ideas ADD COLUMN obvious_checked INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

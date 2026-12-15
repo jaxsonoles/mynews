@@ -198,3 +198,22 @@ def test_ranking_runs_on_change_or_every_few_minutes_and_retries_after_a_failure
     assert worker.rank_if_due(conn, at(2 * t + 430)) == 1             # a failure is retried on the next pass
     assert worker.rank_if_due(conn, at(-3600)) == 1                   # the clock stepped back: rank anyway
     assert worker.rank_if_due(conn, at(-3600 + 30), force=True) == 1  # a profile edit forces it
+
+
+def test_a_request_raised_while_ranking_is_not_lost_and_an_empty_pass_leaves_no_open_transaction(monkeypatch):
+    from mynews import worker
+    conn = memory_db()
+    conn.execute("INSERT INTO kv (key, value) VALUES ('rank_dirty', 'first')")
+    conn.commit()
+
+    def tick(conn_, now):
+        conn_.execute("UPDATE kv SET value = 'second' WHERE key = 'rank_dirty'")   # a vote lands mid-pass
+        return 0                                                                    # and nothing was scored
+
+    monkeypatch.setattr(worker.ranker, "tick", tick)
+    worker.rank_if_due(conn, NOW)
+    assert conn.execute("SELECT value FROM kv WHERE key = 'rank_dirty'").fetchone()[0] == "second"
+    assert conn.in_transaction is False
+    monkeypatch.setattr(worker.ranker, "tick", lambda c, n: 0)
+    worker.rank_if_due(conn, NOW + timedelta(seconds=tuning.RANK_MIN_GAP_SECONDS))
+    assert conn.execute("SELECT count(*) FROM kv WHERE key = 'rank_dirty'").fetchone()[0] == 0
