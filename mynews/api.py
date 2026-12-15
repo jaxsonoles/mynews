@@ -425,7 +425,10 @@ def mount_frontend(app: FastAPI, dist: Path) -> None:
             raise HTTPException(404)
         target = (root / path).resolve()
         if path and target.is_file() and root in target.parents:
-            return FileResponse(target)
+            # Built assets carry a content hash in their name, so they never change.
+            fixed = path.startswith("assets/")
+            return FileResponse(target, headers={
+                "Cache-Control": "public, max-age=31536000, immutable" if fixed else "no-cache"})
         if "." in path.rsplit("/", 1)[-1]:
             # A missing file must be a 404: answering a stale page's request for an old
             # script with HTML would leave it blank.
