@@ -146,3 +146,19 @@ def test_default_ports_vanish_and_other_ports_stay(h, p, pairs):
     assert canonical_url(build("http", f"{h}:443", p, pairs)) == plain
     assert canonical_url(build("https", f"{h}:8080", p, pairs)) != plain
     assert f"{h}:8080" in canonical_url(build("https", f"{h}:8080", p, pairs))
+
+
+@given(st.text(max_size=60))
+def test_is_web_url_never_raises_and_only_accepts_http(s):
+    from mynews.text import is_web_url
+    ok = is_web_url(s)
+    assert isinstance(ok, bool)
+    if ok:
+        assert s.strip().lower().startswith(("http://", "https://"))
+
+
+def test_is_web_url_examples():
+    from mynews.text import is_web_url
+    assert is_web_url("https://ex.com/a") and is_web_url(" HTTP://EX.com ")
+    for bad in ("javascript:alert(1)", "data:text/html,x", "//ex.com", "https://", None, 7, ""):
+        assert not is_web_url(bad)

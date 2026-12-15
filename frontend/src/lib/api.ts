@@ -1,4 +1,5 @@
 export type Lane = "ai" | "labs" | "analysis" | "papers" | "code" | "world" | "ideas"
+export type Slot = "for-you" | "adjacent" | "outside" | "wildcard"
 
 export type StoryItem = {
   source: string
@@ -9,16 +10,34 @@ export type StoryItem = {
   extra: { points?: number | null; comments?: number | null; discussion?: string }
 }
 
+export type Concept = {
+  name: string
+  wiki: { title: string; extract: string; url: string } | null
+  video_url: string
+}
+
 export type Story = {
   id: number
   title: string
   lane: Lane
   sort_ts: string
+  published_at: string
   last_item_at: string
   n_items: number
   n_domains: number
   saved: boolean
+  vote: -1 | 0 | 1
   summary: string
+  summarised: boolean
+  why: string
+  signals: string[]
+  significance: number | null
+  concepts: Concept[]
+  reliability: "established" | "specialist" | "community" | "unverified"
+  relevance: number | null
+  impact: number | null
+  match: string | null
+  slot: Slot | null
   video_url: string
   items: StoryItem[]
 }
@@ -37,6 +56,31 @@ export type SourceHealth = {
   items_total: number
 }
 
+export type ProfileEntry = {
+  id: number
+  kind: string
+  text: string
+  weight: number
+  origin: "user" | "seed" | "llm"
+  status: "active" | "suggested"
+  note: string
+  ready: boolean
+}
+
+export type Status = {
+  counts: { stories: number; triaged: number; queued: number; sources: number; failing: number }
+  model: Record<string, { used: number; cap: number }>
+  paused_until: string | null
+  pause_reason: string
+  learning: {
+    labels: number
+    positive: number
+    negative: number
+    active: boolean
+    auc: number | null
+  } | null
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
@@ -50,7 +94,14 @@ function query(params: Record<string, string | number | null | undefined>) {
   return s ? `?${s}` : ""
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+})
+
 export const api = {
+  top: () => request<{ stories: Story[] }>("/api/top"),
   recent: (lane: Lane | null, before: string | null) =>
     request<RecentPage>(`/api/recent${query({ lane, before, limit: 30 })}`),
   countAfter: (afterId: number, lane: Lane | null) =>
@@ -58,13 +109,21 @@ export const api = {
   saved: () => request<{ stories: Story[] }>("/api/saved"),
   search: (q: string) => request<{ stories: Story[] }>(`/api/search${query({ q })}`),
   sources: () => request<{ sources: SourceHealth[] }>("/api/sources"),
+  status: () => request<Status>("/api/status"),
   setSaved: (id: number, saved: boolean) =>
     request<{ saved: boolean }>(`/api/stories/${id}/saved`, { method: saved ? "PUT" : "DELETE" }),
+  vote: (id: number, value: -1 | 0 | 1) =>
+    request<{ vote: number }>(`/api/stories/${id}/vote`, json("PUT", { value })),
+  dismiss: (id: number) =>
+    request<{ dismissed: boolean }>(`/api/stories/${id}/dismissed`, { method: "PUT" }),
+  profile: () => request<{ entries: ProfileEntry[]; kinds: string[] }>("/api/profile"),
+  addProfile: (kind: string, text: string) =>
+    request<{ id: number }>("/api/profile", json("POST", { kind, text })),
+  patchProfile: (id: number, patch: { text?: string; weight?: number; status?: string }) =>
+    request<{ ok: boolean }>(`/api/profile/${id}`, json("PATCH", patch)),
   event: (kind: "open" | "video", storyId: number, surface: string, position: number) =>
     request<void>("/api/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, story_id: storyId, surface, position }),
+      ...json("POST", { kind, story_id: storyId, surface, position }),
       keepalive: true,
     }).catch(() => undefined),
 }

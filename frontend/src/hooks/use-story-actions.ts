@@ -1,0 +1,62 @@
+import { type InfiniteData, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query"
+
+import { api, type RecentPage, type Story } from "@/lib/api"
+
+type Cached = InfiniteData<RecentPage> | { stories: Story[] } | undefined
+type Change = (stories: Story[]) => Story[]
+
+const KEY = ["stories"]
+
+/**
+ * Apply a change to every cached list that may show a story, at once. Refetches in
+ * flight are cancelled first so they cannot overwrite it, and the previous lists
+ * come back if the request fails.
+ */
+function useStoryMutation<V>(run: (v: V) => Promise<unknown>, change: (v: V) => Change) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: run,
+    onMutate: async (v: V) => {
+      await client.cancelQueries({ queryKey: KEY })
+      const before = client.getQueriesData<Cached>({ queryKey: KEY })
+      const apply = change(v)
+      client.setQueriesData<Cached>({ queryKey: KEY }, (data) => {
+        if (!data) return data
+        if ("pages" in data) {
+          return { ...data, pages: data.pages.map((p) => ({ ...p, stories: apply(p.stories) })) }
+        }
+        return { ...data, stories: apply(data.stories) }
+      })
+      return { before }
+    },
+    onError: (_error, _v, context) => {
+      for (const [key, data] of (context?.before ?? []) as [QueryKey, Cached][]) {
+        client.setQueryData(key, data)
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: [...KEY, "saved"] }),
+  })
+}
+
+const patch =
+  (id: number, fields: Partial<Story>): Change =>
+  (stories) =>
+    stories.map((s) => (s.id === id ? { ...s, ...fields } : s))
+
+export const useSetSaved = () =>
+  useStoryMutation(
+    ({ id, saved }: { id: number; saved: boolean }) => api.setSaved(id, saved),
+    ({ id, saved }) => patch(id, { saved })
+  )
+
+export const useVote = () =>
+  useStoryMutation(
+    ({ id, value }: { id: number; value: -1 | 0 | 1 }) => api.vote(id, value),
+    ({ id, value }) => patch(id, { vote: value })
+  )
+
+export const useDismiss = () =>
+  useStoryMutation(
+    (id: number) => api.dismiss(id),
+    (id) => (stories) => stories.filter((s) => s.id !== id)
+  )

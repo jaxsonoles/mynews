@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class Config:
     db_path: Path
     sources_path: Path
+    profile_seed: Path
     model_cache: Path
     frontend_dist: Path
     host: str
@@ -22,6 +23,7 @@ def load() -> Config:
     return Config(
         db_path=Path(os.environ.get("MYNEWS_DB", data / "mynews.db")),
         sources_path=Path(os.environ.get("MYNEWS_SOURCES", ROOT / "sources.yaml")),
+        profile_seed=Path(os.environ.get("MYNEWS_PROFILE_SEED", ROOT / "profile.seed.yaml")),
         model_cache=Path(os.environ.get("MYNEWS_MODEL_CACHE", data / "models")),
         frontend_dist=Path(os.environ.get("MYNEWS_FRONTEND", ROOT / "frontend" / "dist")),
         host=os.environ.get("MYNEWS_HOST", "127.0.0.1"),

@@ -71,6 +71,17 @@ def canonical_url(url: str) -> str:
     return out
 
 
+def is_web_url(url: object) -> bool:
+    """True for http(s) links only. Feeds can carry javascript: and data: URLs."""
+    if not isinstance(url, str):
+        return False
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return False
+    return parts.scheme.lower() in ("http", "https") and bool(parts.hostname)
+
+
 def domain_of(url: str) -> str:
     try:
         host = urlsplit(url).hostname or ""

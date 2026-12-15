@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from . import brain, explain, merge, profile, ranker, trust, tuning
 from .config import Config, load
 from .db import connect, open_db
 from .timeutil import iso, now as utcnow
@@ -19,6 +20,27 @@ LANES = ("ai", "labs", "analysis", "papers", "code", "world", "ideas")
 ITEMS_PER_STORY = 6
 _CURSOR = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)\|(\d+)$")
 _FTS_WORD = re.compile(r"\w+")
+# Dismissed stories are gone. A story the model confirmed as a muted topic shows only
+# when its impact is overriding; a mere suspect stays visible here.
+VISIBLE = ("merged_into IS NULL AND dismissed = 0 "
+           f"AND (muted < 2 OR coalesce(impact, 0) >= {tuning.IMPACT_OVERRIDE})")
+STREAM_SECONDS = 300
+
+
+class VoteIn(BaseModel):
+    value: int = Field(ge=-1, le=1)
+
+
+class ProfileIn(BaseModel):
+    kind: str = Field(pattern="^(" + "|".join(profile.KINDS) + ")$")
+    text: str = Field(min_length=1, max_length=profile.MAX_TEXT)
+    weight: float = Field(default=1.0, ge=0.0, le=2.0)
+
+
+class ProfilePatch(BaseModel):
+    text: str | None = Field(default=None, min_length=1, max_length=profile.MAX_TEXT)
+    weight: float | None = Field(default=None, ge=0.0, le=2.0)
+    status: str | None = Field(default=None, pattern="^(active|dismissed)$")
 
 
 class EventIn(BaseModel):
@@ -47,7 +69,7 @@ def fts_query(q: str) -> str:
 def recent_page(conn: sqlite3.Connection, lane: str | None, before: tuple[str, int] | None,
                 limit: int) -> list[sqlite3.Row]:
     """Newest-first keyset page: stable under inserts, no offset drift."""
-    where, args = [], []
+    where, args = [VISIBLE], []
     if lane:
         where.append("lane = ?")
         args.append(lane)
@@ -55,27 +77,50 @@ def recent_page(conn: sqlite3.Connection, lane: str | None, before: tuple[str, i
         where.append("(sort_ts, id) < (?, ?)")
         args.extend(before)
     sql = ("SELECT s.*, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved FROM stories s "
-           + (f"WHERE {' AND '.join(where)} " if where else "")
-           + "ORDER BY sort_ts DESC, id DESC LIMIT ?")
+           + f"WHERE {' AND '.join(where)} ORDER BY sort_ts DESC, id DESC LIMIT ?")
     return conn.execute(sql, (*args, limit)).fetchall()
 
 
-def story_json(conn: sqlite3.Connection, s: sqlite3.Row) -> dict:
-    # Arrival order: the first item is the one the story's title came from, so the
-    # headline always links to the article it belongs to.
-    items = conn.execute(
+def _json_list(text: str | None) -> list:
+    try:
+        value = json.loads(text or "[]")
+    except ValueError:
+        return []
+    return value if isinstance(value, list) else []
+
+
+def story_json(conn: sqlite3.Connection, s: sqlite3.Row, slot: str | None = None) -> dict:
+    rows = conn.execute(
         "SELECT source_id, url, domain, title, summary, published_at, extra FROM items "
-        "WHERE story_id = ? ORDER BY id LIMIT ?", (s["id"], ITEMS_PER_STORY)).fetchall()
-    summary = next((i["summary"] for i in items if i["summary"]), "")
+        "WHERE story_id = ? ORDER BY id", (s["id"],)).fetchall()
+    # The most trusted outlet leads: its headline is the story's headline and its link
+    # is the one the headline opens. Ties go to whoever reported first.
+    rows.sort(key=lambda r: -trust.trust(r["domain"]))
+    lead = rows[0] if rows else None
+    domains = {r["domain"] for r in rows}
+    match = None
+    if s["match_entry"] is not None:
+        entry = conn.execute("SELECT text FROM profile_entries WHERE id = ?", (s["match_entry"],)).fetchone()
+        match = entry["text"] if entry else None
     return {
-        "id": s["id"], "title": s["title"], "lane": s["lane"], "sort_ts": s["sort_ts"],
+        "id": s["id"], "title": lead["title"] if lead else s["title"], "lane": s["lane"],
+        "sort_ts": s["sort_ts"], "published_at": lead["published_at"] if lead else s["sort_ts"],
         "last_item_at": s["last_item_at"], "n_items": s["n_items"], "n_domains": s["n_domains"],
-        "saved": bool(s["saved"]), "summary": summary,
+        "saved": bool(s["saved"]), "vote": s["vote"],
+        "summary": s["brief"] or next((r["summary"] for r in rows if r["summary"]), ""),
+        "summarised": bool(s["brief"]), "why": s["why"] or "",
+        "signals": _json_list(s["signals"]), "significance": s["significance"],
+        "concepts": explain.cards(conn, [c for c in _json_list(s["concepts"]) if isinstance(c, str)]),
+        "reliability": trust.label(domains),
+        "relevance": s["relevance"], "impact": s["impact"], "match": match, "slot": slot,
         "video_url": "https://www.youtube.com/results?search_query=" + quote_plus(s["title"]),
-        "items": [{"source": i["source_id"], "url": i["url"], "domain": i["domain"],
-                   "title": i["title"], "published_at": i["published_at"],
-                   "extra": json.loads(i["extra"])} for i in items],
+        "items": [{"source": r["source_id"], "url": r["url"], "domain": r["domain"],
+                   "title": r["title"], "published_at": r["published_at"],
+                   "extra": json.loads(r["extra"])} for r in rows[:ITEMS_PER_STORY]],
     }
+
+
+STORY = "SELECT s.*, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved FROM stories s "
 
 
 def create_app(cfg: Config | None = None) -> FastAPI:
@@ -91,9 +136,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             conn.close()
 
     def get_story(conn: sqlite3.Connection, story_id: int) -> sqlite3.Row:
-        s = conn.execute(
-            "SELECT s.*, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved FROM stories s "
-            "WHERE id = ?", (story_id,)).fetchone()
+        # A card on screen may point at a story that has since been merged into another.
+        s = conn.execute(STORY + "WHERE s.id = ?", (merge.resolve(conn, story_id),)).fetchone()
         if s is None:
             raise HTTPException(404, "no such story")
         return s
@@ -123,7 +167,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                      conn: sqlite3.Connection = Depends(db)) -> dict:
         if lane is not None and lane not in LANES:
             raise HTTPException(400, "unknown lane")
-        sql, args = "SELECT count(*) FROM stories WHERE id > ?", [after_id]
+        sql, args = f"SELECT count(*) FROM stories WHERE {VISIBLE} AND id > ?", [after_id]
         if lane:
             sql, args = sql + " AND lane = ?", [after_id, lane]
         return {"count": conn.execute(sql, args).fetchone()[0]}
@@ -134,7 +178,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.put("/api/stories/{story_id}/saved")
     def save(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
-        get_story(conn, story_id)
+        story_id = get_story(conn, story_id)["id"]
         conn.execute("INSERT OR IGNORE INTO saved (story_id, saved_at) VALUES (?, ?)",
                      (story_id, iso(utcnow())))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'save', ?)",
@@ -144,6 +188,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.delete("/api/stories/{story_id}/saved")
     def unsave(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
+        story_id = merge.resolve(conn, story_id)
         conn.execute("DELETE FROM saved WHERE story_id = ?", (story_id,))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'unsave', ?)",
                      (iso(utcnow()), story_id))
@@ -154,6 +199,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def saved(conn: sqlite3.Connection = Depends(db)) -> dict:
         rows = conn.execute(
             "SELECT s.*, 1 AS saved FROM stories s JOIN saved v ON v.story_id = s.id "
+            "WHERE s.merged_into IS NULL "
             "ORDER BY v.saved_at DESC, s.id DESC").fetchall()
         return {"stories": [story_json(conn, r) for r in rows]}
 
@@ -178,6 +224,91 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "fail_count, items_total FROM sources ORDER BY enabled DESC, lane, id").fetchall()
         return {"sources": [dict(r) for r in rows]}
 
+    @app.get("/api/top")
+    def top(conn: sqlite3.Connection = Depends(db)) -> dict:
+        out = []
+        for story_id, slot in ranker.top(conn, utcnow()):
+            row = conn.execute(STORY + "WHERE s.id = ?", (story_id,)).fetchone()
+            if row is not None:
+                out.append(story_json(conn, row, slot))
+        return {"stories": out}
+
+    @app.put("/api/stories/{story_id}/vote")
+    def vote(story_id: int, body: VoteIn, conn: sqlite3.Connection = Depends(db)) -> dict:
+        story_id = get_story(conn, story_id)["id"]
+        conn.execute("UPDATE stories SET vote = ? WHERE id = ?", (body.value, story_id))
+        conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, ?, ?)",
+                     (iso(utcnow()), {1: "up", -1: "down", 0: "unvote"}[body.value], story_id))
+        conn.commit()
+        return {"vote": body.value}
+
+    @app.put("/api/stories/{story_id}/dismissed")
+    def dismiss(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
+        story_id = get_story(conn, story_id)["id"]
+        conn.execute("UPDATE stories SET dismissed = 1 WHERE id = ?", (story_id,))
+        conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'dismiss', ?)",
+                     (iso(utcnow()), story_id))
+        conn.commit()
+        return {"dismissed": True}
+
+    @app.delete("/api/stories/{story_id}/dismissed")
+    def restore(story_id: int, conn: sqlite3.Connection = Depends(db)) -> dict:
+        story_id = merge.resolve(conn, story_id)
+        conn.execute("UPDATE stories SET dismissed = 0 WHERE id = ?", (story_id,))
+        conn.commit()
+        return {"dismissed": False}
+
+    @app.get("/api/profile")
+    def get_profile(conn: sqlite3.Connection = Depends(db)) -> dict:
+        rows = conn.execute("SELECT id, kind, text, weight, origin, status, note, vec IS NOT NULL AS ready "
+                            "FROM profile_entries WHERE status != 'dismissed' ORDER BY kind, id").fetchall()
+        return {"entries": [dict(r) | {"ready": bool(r["ready"])} for r in rows],
+                "kinds": list(profile.KINDS), "meta": profile.meta(conn)}
+
+    @app.post("/api/profile", status_code=201)
+    def add_profile(body: ProfileIn, conn: sqlite3.Connection = Depends(db)) -> dict:
+        new = profile.add(conn, body.kind, body.text, utcnow(), body.weight)
+        if new is None:
+            raise HTTPException(409, "that line already exists")
+        conn.commit()
+        return {"id": new}
+
+    @app.patch("/api/profile/{entry_id}")
+    def patch_profile(entry_id: int, body: ProfilePatch, conn: sqlite3.Connection = Depends(db)) -> dict:
+        row = conn.execute("SELECT id FROM profile_entries WHERE id = ?", (entry_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "no such line")
+        if body.text is not None:
+            # New words need a new vector; the worker embeds it on its next pass.
+            conn.execute("UPDATE profile_entries SET text = ?, vec = NULL WHERE id = ?",
+                         (" ".join(body.text.split()), entry_id))
+        if body.weight is not None:
+            conn.execute("UPDATE profile_entries SET weight = ? WHERE id = ?", (body.weight, entry_id))
+        if body.status is not None:
+            conn.execute("UPDATE profile_entries SET status = ? WHERE id = ?", (body.status, entry_id))
+        conn.commit()
+        return {"ok": True}
+
+    @app.get("/api/status")
+    def status(conn: sqlite3.Connection = Depends(db)) -> dict:
+        now = utcnow()
+        paused = brain.paused_until(conn, now)
+        stats = conn.execute("SELECT value FROM kv WHERE key = 'model_stats'").fetchone()
+        counts = conn.execute(
+            "SELECT (SELECT count(*) FROM stories) AS stories, "
+            "(SELECT count(*) FROM stories WHERE triaged_at IS NOT NULL) AS triaged, "
+            "(SELECT count(*) FROM llm_jobs WHERE status = 'queued') AS queued, "
+            "(SELECT count(*) FROM sources WHERE enabled = 1) AS sources, "
+            "(SELECT count(*) FROM sources WHERE enabled = 1 AND fail_count > 0) AS failing").fetchone()
+        return {
+            "counts": dict(counts),
+            "model": {m: {"used": brain.used_today(conn, m, now), "cap": brain.daily_cap(m)}
+                      for m in tuning.LLM_DAILY_CAP},
+            "paused_until": iso(paused) if paused else None,
+            "pause_reason": brain.pause_reason(conn) if paused else "",
+            "learning": json.loads(stats[0]) if stats else None,
+        }
+
     @app.post("/api/events", status_code=204)
     def event(ev: EventIn, conn: sqlite3.Connection = Depends(db)) -> None:
         conn.execute("INSERT INTO events (ts, kind, story_id, surface, position) "
@@ -187,17 +318,21 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/api/stream")
     async def stream() -> StreamingResponse:
-        """Server-sent events: the newest story id, whenever it changes."""
+        """Server-sent events: the newest story id, whenever it changes.
+
+        Each stream ends after a few minutes and the browser reconnects, so a
+        restart never waits on a client that keeps its connection open forever.
+        """
         async def gen():
             conn = connect(cfg.db_path)
             try:
-                last, idle = None, 0
-                while True:
+                last = None
+                for tick in range(STREAM_SECONDS // 2):
                     latest = conn.execute("SELECT coalesce(max(id), 0) FROM stories").fetchone()[0]
                     if latest != last:
-                        last, idle = latest, 0
-                        yield f"data: {json.dumps({'latest_id': latest})}\n\n"
-                    elif (idle := idle + 1) % 8 == 0:
+                        last = latest
+                        yield f"retry: 3000\ndata: {json.dumps({'latest_id': latest})}\n\n"
+                    elif tick % 8 == 7:
                         yield ": keep-alive\n\n"
                     await asyncio.sleep(2)
             finally:
@@ -222,4 +357,8 @@ def mount_frontend(app: FastAPI, dist: Path) -> None:
         target = (root / path).resolve()
         if path and target.is_file() and root in target.parents:
             return FileResponse(target)
+        if "." in path.rsplit("/", 1)[-1]:
+            # A missing file must be a 404: answering a stale page's request for an old
+            # script with HTML would leave it blank.
+            raise HTTPException(404)
         return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import numpy as np
 from hypothesis import settings
 
+from mynews import tuning
 from mynews.db import open_db
 from mynews.sources import Source
 
@@ -22,7 +23,7 @@ class FakeEmbedder:
     Titles that share most of their words get a high cosine; unrelated titles get
     a low one. That is the only property of a real embedder the code relies on.
     """
-    dim = 96
+    dim = tuning.EMBED_DIM
 
     def embed(self, texts: list[str]) -> np.ndarray:
         out = np.zeros((len(texts), self.dim), dtype=np.float32)

@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
 
 from mynews import tuning
-from mynews.cluster import ActiveStories, average_similarity, pack, time_kernel, unpack
+from mynews.cluster import ActiveStories, average_similarity, join_threshold, pack, score, time_kernel, unpack
 
 DIM = 16
 finite = st.floats(-1.0, 1.0, allow_nan=False, width=32)
@@ -166,3 +166,49 @@ def test_an_older_item_does_not_move_a_story_back_in_time(v, hours_back):
     active.update(1, v[0], -hours_back * 3600.0)
     assert active.last_ts == [0.0]
     assert active.match(v[0], 0.0) == 1
+
+
+@st.composite
+def indexes(draw):
+    """A few stories of varying size, age and contributing sources."""
+    active, spec = ActiveStories(), []
+    for sid in range(1, draw(st.integers(1, 5)) + 1):
+        members = draw(unit_vectors())
+        ts = draw(st.floats(-60, 60)) * 3600.0
+        srcs = draw(st.sets(st.sampled_from(["a", "b", "c"]), max_size=2))
+        active.add(sid, members.sum(axis=0), len(members), ts, srcs)
+        spec.append((sid, members.sum(axis=0), len(members), ts, srcs))
+    return active, spec
+
+
+@given(indexes(), unit_vectors(n=1), st.floats(-60, 60), st.sampled_from(["", "a", "b", "z"]))
+def test_match_agrees_with_the_scalar_definition(index, probe, hours, source):
+    """The vectorised `match` must be `score` and `join_threshold`, story by story."""
+    active, spec = index
+    ts, v = hours * 3600.0, probe[0]
+    scored = [(score(vs, n, v, (t - ts) / 3600.0), sid, join_threshold(bool(source) and source in srcs))
+              for sid, vs, n, t, srcs in spec]
+    assume(all(abs(sc - need) > 1e-4 for sc, _, need in scored))  # stay off the float boundary
+    passing = [(sc, sid) for sc, sid, need in scored if sc >= need]
+    got = active.match(v, ts, source)
+    if not passing:
+        assert got is None
+    else:
+        best = max(sc for sc, _ in passing)
+        assert got in {sid for sc, sid in passing if abs(sc - best) < 1e-6}
+
+
+@given(unit_vectors(n=1), st.floats(tuning.CLUSTER_JOIN + 0.005, tuning.CLUSTER_SAME_SOURCE_JOIN - 0.005))
+def test_a_second_article_from_the_same_outlet_needs_a_closer_match(v, cos):
+    """Build a probe at an exact cosine to the story, between the two thresholds."""
+    a = v[0].astype(np.float64)
+    other = np.zeros(DIM)
+    other[int(np.argmin(np.abs(a)))] = 1.0
+    perp = other - (other @ a) * a
+    perp /= np.linalg.norm(perp)
+    probe = (cos * a + (1 - cos * cos) ** 0.5 * perp).astype(np.float32)
+    active = ActiveStories()
+    active.add(1, v[0], 1, 0.0, "reuters")
+    assert active.match(probe, 0.0, "bbc") == 1
+    assert active.match(probe, 0.0, "") == 1
+    assert active.match(probe, 0.0, "reuters") is None

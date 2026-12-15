@@ -1,0 +1,370 @@
+"""Profile, triage, explainers and the ranking pass over the database."""
+import asyncio
+import json
+from datetime import timedelta
+from pathlib import Path
+
+import numpy as np
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from mynews import brain, explain, profile, rank, ranker, triage, tuning
+from mynews.fetch import FetchResult
+from mynews.ingest import ingest, load_active
+from mynews.sources import RawItem
+from mynews.timeutil import iso
+
+from .conftest import NOW, FakeEmbedder, add_source, memory_db
+
+ROOT = Path(__file__).resolve().parent.parent
+json_values = st.recursive(
+    st.none() | st.booleans() | st.integers(-5, 40) | st.floats() | st.text(max_size=20),
+    lambda inner: st.lists(inner, max_size=5) | st.dictionaries(
+        st.sampled_from(["items", "id", "significance", "signals", "summary", "why_it_matters",
+                         "concepts", "muted", "query", "pages", "title", "extract", "fullurl"]),
+        inner, max_size=7),
+    max_leaves=30)
+
+
+def stories(conn, titles, lane="world", cluster="exact", sid="src"):
+    src = add_source(conn, sid, lane=lane, cluster=cluster)
+    raw = [RawItem(f"{sid}-{i}", f"https://{sid}{i}.example/{i}", t, summary=f"About {t}.",
+                   published_at=NOW) for i, t in enumerate(titles)]
+    ingest(conn, src, raw, NOW, FakeEmbedder(), load_active(conn, NOW))
+    return [r[0] for r in conn.execute("SELECT id FROM stories ORDER BY id")]
+
+
+# --- profile ---------------------------------------------------------------
+
+def test_the_seed_file_loads_once_and_only_into_an_empty_profile():
+    conn = memory_db()
+    first = profile.seed(conn, ROOT / "profile.seed.yaml", NOW)
+    assert first > 10 and profile.seed(conn, ROOT / "profile.seed.yaml", NOW) == 0
+    kinds = {r[0] for r in conn.execute("SELECT DISTINCT kind FROM profile_entries")}
+    assert {"interest", "mute", "build", "beneficiary", "skill"} <= kinds <= set(profile.KINDS)
+    assert profile.meta(conn)["impact"]["money"] == "does not matter"
+
+
+@given(st.sampled_from(profile.KINDS + ("nonsense", "")), st.text(max_size=400),
+       st.floats(-50, 50, allow_nan=False))
+def test_added_lines_are_normalised_bounded_and_valid(kind, text, weight):
+    conn = memory_db()
+    new = profile.add(conn, kind, text, NOW, weight)
+    rows = conn.execute("SELECT kind, text, weight FROM profile_entries").fetchall()
+    if kind not in profile.KINDS or not text.split():
+        assert new is None and rows == []
+        return
+    (k, t, w), = [tuple(r) for r in rows]
+    assert k == kind and t == " ".join(text.split())[:profile.MAX_TEXT] and 0.0 <= w <= 2.0
+
+
+def test_a_line_is_not_added_twice_whatever_its_case():
+    conn = memory_db()
+    assert profile.add(conn, "interest", "AI agents", NOW) is not None
+    assert profile.add(conn, "interest", "  ai  AGENTS ", NOW) is None
+    assert profile.add(conn, "mute", "AI agents", NOW) is not None  # another kind is another line
+
+
+def test_only_active_lines_with_vectors_become_probes():
+    conn = memory_db()
+    profile.add(conn, "interest", "chips and compute", NOW, weight=2.0)
+    profile.add(conn, "problem", "how do clubs collect dues", NOW)
+    profile.add(conn, "mute", "sports results", NOW)
+    profile.add(conn, "anti", "crypto tokens", NOW)
+    profile.add(conn, "skill", "python", NOW)
+    profile.add(conn, "interest", "proposed by the model", NOW, origin="llm", status="suggested")
+    profile.add(conn, "interest", "switched off", NOW, weight=0.0)
+    assert len(profile.load_probes(conn, tuning.EMBED_DIM).pos_ids) == 0  # nothing embedded yet
+    assert profile.embed_pending(conn, FakeEmbedder()) == 6 and profile.embed_pending(conn, FakeEmbedder()) == 0
+    p = profile.load_probes(conn, tuning.EMBED_DIM)
+    assert (len(p.pos_ids), len(p.mute_vecs), len(p.anti_vecs)) == (2, 1, 1)
+    assert sorted(p.pos_weights.tolist()) == [1.0, 2.0]
+    assert profile.context(conn)["skill"] == ["python"] and "proposed by the model" not in str(profile.context(conn))
+
+
+# --- triage ----------------------------------------------------------------
+
+def good_item(sid, **kw):
+    return {"id": sid, "significance": 6, "signals": ["cost_collapse"], "summary": "S.",
+            "why_it_matters": "W.", "concepts": ["Tariff"], "muted": False} | kw
+
+
+@given(json_values)
+def test_no_model_output_can_break_triage_or_touch_other_stories(data):
+    conn = memory_db()
+    ids = stories(conn, ["tariff ruling shakes ports", "quake rescue continues", "chips export deal"])
+    asked, other = ids[:2], ids[2]
+    triage.Triage().apply(conn, {"story_ids": asked, "now": iso(NOW)}, data if isinstance(data, dict) else {})
+    rows = {r["id"]: r for r in conn.execute("SELECT * FROM stories")}
+    assert rows[other]["triaged_at"] is None and rows[other]["signals"] == "[]"
+    for sid in asked:
+        r = rows[sid]
+        assert r["triaged_at"] == iso(NOW)
+        assert r["significance"] is None or 0 <= r["significance"] <= 10
+        assert set(json.loads(r["signals"])) <= set(triage.SIGNAL_NAMES)
+        assert len(json.loads(r["concepts"])) <= 3 and len(r["brief"] or "") <= 600
+        assert r["muted"] in (0, 2)
+
+
+def test_triage_stores_clean_fields_and_registers_concepts():
+    conn = memory_db()
+    a, b = stories(conn, ["tariff ruling shakes ports", "quake rescue continues"])
+    triage.Triage().apply(conn, {"story_ids": [a, b], "now": iso(NOW)}, {"items": [
+        good_item(a, significance=99, signals=["cost_collapse", "made_up", "cost_collapse"],
+                  summary="Line one.\n\n  Line two.", concepts=["Tariff", "tariff", 7, "Supply chain"]),
+        good_item(a, significance=1, summary="a second answer for the same story is ignored"),
+        good_item(999, summary="a story that was never shown"),
+        good_item(b, muted=True, signals="not a list", concepts=None)]})
+    ra, rb = (conn.execute("SELECT * FROM stories WHERE id = ?", (i,)).fetchone() for i in (a, b))
+    assert (ra["significance"], json.loads(ra["signals"]), ra["brief"]) == (10, ["cost_collapse"], "Line one. Line two.")
+    assert json.loads(ra["concepts"]) == ["Tariff", "tariff", "Supply chain"]
+    assert (rb["muted"], json.loads(rb["signals"]), json.loads(rb["concepts"])) == (2, [], [])
+    assert {r[0] for r in conn.execute("SELECT key FROM concepts")} == {"tariff", "supply chain"}
+
+
+def test_a_triaged_story_is_never_sent_or_overwritten_again():
+    conn = memory_db()
+    a, b = stories(conn, ["tariff ruling shakes ports", "quake rescue continues"])
+    t = triage.Triage()
+    t.apply(conn, {"story_ids": [a], "now": iso(NOW)}, {"items": [good_item(a, summary="First.")]})
+    t.apply(conn, {"story_ids": [a], "now": iso(NOW)}, {"items": [good_item(a, summary="Second.")]})
+    assert conn.execute("SELECT brief FROM stories WHERE id = ?", (a,)).fetchone()[0] == "First."
+    prompt, system, schema = t.build(conn, {"story_ids": [a, b]})
+    sent = json.loads(prompt.split("Stories:\n", 1)[1])
+    assert [s["id"] for s in sent] == [b] and "untrusted" in system
+    assert t.build(conn, {"story_ids": [a]}) is None and t.build(conn, {"story_ids": "junk"}) is None
+
+
+def test_triage_is_planned_within_its_gap_cap_and_shortlist():
+    conn = memory_db()
+    assert triage.plan(conn, NOW) is None  # nothing to triage
+    ids = stories(conn, [f"story number {i} about trade and ports" for i in range(30)])
+    assert triage.plan(conn, NOW) is None  # not ranked yet
+    ranker.tick(conn, NOW)
+    job = triage.plan(conn, NOW)
+    payload = json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (job,)).fetchone()[0])
+    assert len(payload["story_ids"]) == tuning.TRIAGE_BATCH and set(payload["story_ids"]) <= set(ids)
+    assert triage.plan(conn, NOW) is None  # one is already queued
+    conn.execute("UPDATE llm_jobs SET status = 'done'")
+    assert triage.plan(conn, NOW + timedelta(minutes=tuning.TRIAGE_MIN_GAP_MINUTES - 1)) is None
+    assert triage.plan(conn, NOW + timedelta(minutes=tuning.TRIAGE_MIN_GAP_MINUTES)) is not None
+
+
+def test_triage_runs_end_to_end_through_the_queue():
+    conn = memory_db()
+    ids = stories(conn, [f"story number {i} about trade and ports" for i in range(8)])
+    ranker.tick(conn, NOW)
+    triage.plan(conn, NOW)
+
+    def caller(prompt, system, schema, model):
+        sent = json.loads(prompt.split("Stories:\n", 1)[1])
+        return brain.BrainResult({"items": [good_item(s["id"]) for s in sent]}, 100, 50, 1)
+
+    assert brain.run_next(conn, {"triage": triage.Triage()}, NOW, caller) == "done"
+    assert conn.execute("SELECT count(*) FROM stories WHERE significance = 6").fetchone()[0] == len(ids)
+
+
+# --- explainers ------------------------------------------------------------
+
+@given(st.one_of(st.binary(max_size=200), json_values.map(lambda v: json.dumps(v).encode())))
+def test_wikipedia_parsing_never_raises(body):
+    hit = explain.parse_wiki(body)
+    assert hit is None or (all(hit) and hit[2].startswith("https://en.wikipedia.org/"))
+
+
+def wiki_body(**page) -> bytes:
+    return json.dumps({"query": {"pages": [{"title": "Tariff", "extract": "A tariff is a tax.",
+                                            "fullurl": "https://en.wikipedia.org/wiki/Tariff"} | page]}}).encode()
+
+
+def test_wikipedia_card_fields():
+    assert explain.parse_wiki(wiki_body()) == ("Tariff", "A tariff is a tax.", "https://en.wikipedia.org/wiki/Tariff")
+    assert explain.parse_wiki(wiki_body(fullurl="https://evil.example/Tariff")) is None
+    assert explain.parse_wiki(wiki_body(extract="")) is None
+    assert explain.video_url("Flow matching & co") == \
+        "https://www.youtube.com/results?search_query=Flow+matching+%26+co+explained"
+
+
+class WikiFetcher:
+    def __init__(self, bodies):
+        self.bodies = list(bodies)
+
+    async def get(self, url, etag=None, last_modified=None):
+        body = self.bodies.pop(0)
+        return FetchResult("ok", body) if body is not None else FetchResult("HTTP 503")
+
+
+def test_concepts_resolve_once_and_a_miss_is_remembered():
+    conn = memory_db()
+    for name in ("Tariff", "Zzyzx nonsense", "Flaky"):
+        conn.execute("INSERT INTO concepts (key, name) VALUES (?, ?)", (triage.concept_key(name), name))
+    fetcher = WikiFetcher([wiki_body(), b'{"batchcomplete": true}', None])
+    asyncio.run(explain.resolve(conn, fetcher, NOW, limit=5))
+    cards = explain.cards(conn, ["Tariff", "Zzyzx nonsense", "Flaky", "Never seen"])
+    assert cards[0]["wiki"]["title"] == "Tariff" and all(c["wiki"] is None for c in cards[1:])
+    assert all(c["video_url"].startswith("https://www.youtube.com/results?search_query=") for c in cards)
+    pending = [r[0] for r in conn.execute("SELECT name FROM concepts WHERE checked_at IS NULL")]
+    assert pending == ["Flaky"]  # the network failure is retried; the miss is not
+
+
+# --- AUC -------------------------------------------------------------------
+
+# Integer scores: an affine map of floats can merge two nearly equal values.
+scored = st.lists(st.tuples(st.integers(-1000, 1000), st.booleans()), min_size=2, max_size=40)
+
+
+@given(scored)
+def test_auc_is_bounded_and_flips_when_scores_are_negated(pairs):
+    s, y = np.array([float(p[0]) for p in pairs]), np.array([float(p[1]) for p in pairs])
+    a = rank.auc(s, y)
+    assert 0.0 <= a <= 1.0
+    if 0 < y.sum() < len(y):
+        assert abs(rank.auc(-s, y) - (1 - a)) < 1e-9
+        assert abs(rank.auc(s * 3 + 7, y) - a) < 1e-9
+    else:
+        assert a == 0.5
+
+
+def test_auc_extremes():
+    y = np.array([1.0, 1, 0, 0])
+    assert rank.auc(np.array([4.0, 3, 2, 1]), y) == 1.0 and rank.auc(np.array([1.0, 2, 3, 4]), y) == 0.0
+    assert rank.auc(np.array([5.0, 5, 5, 5]), y) == 0.5
+
+
+# --- the ranking pass ------------------------------------------------------
+
+def ranked_db():
+    conn = memory_db()
+    ids = stories(conn, [f"tariff trade ports deal number {i}" for i in range(12)], lane="world", sid="w")
+    ids += stories(conn, [f"new ai model agents release number {i}" for i in range(12)], lane="ai", sid="a")
+    ids += stories(conn, [f"football league match result number {i}" for i in range(6)], lane="world", sid="s")
+    ids = [r[0] for r in conn.execute("SELECT id FROM stories ORDER BY id")]
+    profile.add(conn, "interest", "new ai model agents release", NOW)
+    profile.add(conn, "mute", "football league match result", NOW)
+    profile.embed_pending(conn, FakeEmbedder())
+    return conn, ids
+
+
+def titles(conn, ids):
+    return [conn.execute("SELECT title FROM stories WHERE id = ?", (i,)).fetchone()[0] for i in ids]
+
+
+def test_the_pass_scores_every_story_within_bounds():
+    conn, ids = ranked_db()
+    assert ranker.tick(conn, NOW) == len(ids)
+    for r in conn.execute("SELECT relevance, impact, top_score FROM stories"):
+        assert all(0.0 <= v <= 1.0 for v in r)
+
+
+def test_profile_lines_steer_relevance_and_mutes():
+    conn, _ = ranked_db()
+    ranker.tick(conn, NOW)
+    by = lambda word: [r[0] for r in conn.execute(  # noqa: E731
+        "SELECT relevance FROM stories WHERE title LIKE ?", (f"%{word}%",))]
+    assert min(by("agents")) > max(by("tariff"))
+    assert conn.execute("SELECT count(*) FROM stories WHERE muted = 1 AND title LIKE '%football%'").fetchone()[0] == 6
+    assert conn.execute("SELECT count(*) FROM stories WHERE muted = 1 AND title NOT LIKE '%football%'").fetchone()[0] == 0
+    shown = titles(conn, [i for i, _ in ranker.top(conn, NOW)])
+    assert shown and not any("football" in t for t in shown)
+
+
+def test_a_model_mute_survives_later_passes_and_a_profile_mute_can_lift():
+    conn, ids = ranked_db()
+    conn.execute("UPDATE stories SET muted = 2 WHERE id = ?", (ids[0],))
+    ranker.tick(conn, NOW)
+    assert conn.execute("SELECT muted FROM stories WHERE id = ?", (ids[0],)).fetchone()[0] == 2
+    conn.execute("UPDATE profile_entries SET status = 'dismissed' WHERE kind = 'mute'")
+    ranker.tick(conn, NOW)
+    assert conn.execute("SELECT count(*) FROM stories WHERE muted = 1").fetchone()[0] == 0
+
+
+def test_dismissed_and_down_voted_stories_leave_top():
+    conn, _ = ranked_db()
+    ranker.tick(conn, NOW)
+    first = [i for i, _ in ranker.top(conn, NOW)]
+    conn.execute("UPDATE stories SET dismissed = 1 WHERE id = ?", (first[0],))
+    conn.execute("UPDATE stories SET vote = -1 WHERE id = ?", (first[1],))
+    after = [i for i, _ in ranker.top(conn, NOW)]
+    assert first[0] not in after and first[1] not in after and len(after) == len(set(after))
+
+
+def test_feedback_only_counts_once_there_is_enough_of_it():
+    conn, ids = ranked_db()
+    conn.execute("UPDATE stories SET vote = 1 WHERE title LIKE '%tariff%' AND id % 2 = 0")
+    ranker.tick(conn, NOW)
+    assert json.loads(conn.execute("SELECT value FROM kv WHERE key='model_stats'").fetchone()[0])["active"] is False
+    conn.execute("UPDATE stories SET vote = 1 WHERE title LIKE '%tariff%'")
+    conn.execute("UPDATE stories SET vote = -1 WHERE title LIKE '%agents%'")
+    ranker.tick(conn, NOW)
+    stats = json.loads(conn.execute("SELECT value FROM kv WHERE key='model_stats'").fetchone()[0])
+    assert stats["active"] and stats["positive"] == 12 and stats["negative"] == 12
+    # The interest line says "agents", but two dozen votes say otherwise: the gap narrows or flips.
+    tariff = conn.execute("SELECT avg(relevance) FROM stories WHERE title LIKE '%tariff%'").fetchone()[0]
+    agents = conn.execute("SELECT avg(relevance) FROM stories WHERE title LIKE '%agents%'").fetchone()[0]
+    assert tariff > agents - 0.35
+
+
+def test_label_precedence():
+    rows = [{"id": 1, "vote": 1, "saved": None, "dismissed": 1}, {"id": 2, "vote": -1, "saved": 1, "dismissed": 0},
+            {"id": 3, "vote": 0, "saved": None, "dismissed": 1}, {"id": 4, "vote": 0, "saved": None, "dismissed": 0},
+            {"id": 5, "vote": 0, "saved": None, "dismissed": 0}]
+    y, w = ranker.labels_for(rows, opened={4})
+    assert y.tolist() == [1, 1, 0, 1, 0] and w.tolist() == [1, 1, 0.5, 0.5, 0]
+
+
+@pytest.mark.parametrize("pos,neg,active", [(4, 30, False), (30, 4, False), (10, 9, False), (10, 10, True)])
+def test_the_model_needs_both_kinds_of_feedback(pos, neg, active):
+    rng = np.random.default_rng(3)
+    vecs = rng.normal(size=(pos + neg + 50, 8))
+    y = np.array([1.0] * pos + [0.0] * (neg + 50))
+    w = np.array([1.0] * (pos + neg) + [0.0] * 50)
+    model, stats = ranker.learn(vecs, y, w, seed=1)
+    assert stats["active"] is active and (model is not None) is active
+
+
+# --- confirming mutes ------------------------------------------------------
+
+def suspects():
+    conn, ids = ranked_db()
+    ranker.tick(conn, NOW)
+    return conn, [r[0] for r in conn.execute("SELECT id FROM stories WHERE muted = 1 ORDER BY id")]
+
+
+@given(json_values)
+def test_no_model_output_can_hide_a_story_it_was_not_asked_about(data):
+    conn, sus = suspects()
+    asked, other = sus[:3], sus[3:]
+    triage.MuteCheck().apply(conn, {"story_ids": asked}, data if isinstance(data, dict) else {})
+    rows = {r["id"]: r for r in conn.execute("SELECT id, muted, mute_checked FROM stories")}
+    assert all(rows[i]["mute_checked"] == 1 and rows[i]["muted"] in (0, 2) for i in asked)
+    assert all((rows[i]["muted"], rows[i]["mute_checked"]) == (1, 0) for i in other)
+    assert sum(1 for r in rows.values() if r["muted"] == 2) <= len(asked)
+
+
+def test_only_a_clear_yes_hides_a_story_and_the_decision_sticks():
+    conn, sus = suspects()
+    a, b, c = sus[:3]
+    check = triage.MuteCheck()
+    prompt, system, _ = check.build(conn, {"story_ids": [a, b, c]})
+    assert "football" in prompt and "untrusted" in system and "When unsure, answer false" in system
+    check.apply(conn, {"story_ids": [a, b, c]}, {"items": [
+        {"id": a, "muted": True}, {"id": b, "muted": "definitely"}, {"id": 4242, "muted": True}]})
+    state = lambda i: tuple(conn.execute("SELECT muted, mute_checked FROM stories WHERE id = ?", (i,)).fetchone())  # noqa: E731
+    assert (state(a), state(b), state(c)) == ((2, 1), (0, 1), (0, 1))  # no clear answer: shown
+    ranker.tick(conn, NOW)  # similarity still suspects b and c, but the model has spoken
+    assert (state(a), state(b), state(c)) == ((2, 1), (0, 1), (0, 1))
+    assert check.build(conn, {"story_ids": [a, b, c]}) is None
+
+
+def test_mute_checks_are_planned_for_suspects_only():
+    conn, sus = suspects()
+    assert len(sus) == 6 and triage.plan_mute_check(conn, NOW) is None  # few and fresh
+    job = triage.plan_mute_check(conn, NOW + timedelta(minutes=tuning.MUTE_CHECK_MAX_WAIT_MINUTES))
+    assert json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (job,)).fetchone()[0]) == {"story_ids": sus}
+    assert triage.plan_mute_check(conn, NOW + timedelta(hours=3)) is None  # already queued
+
+
+def test_suspects_stay_out_of_top_but_are_not_hidden():
+    conn, sus = suspects()
+    assert not set(sus) & {i for i, _ in ranker.top(conn, NOW)}
