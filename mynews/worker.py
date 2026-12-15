@@ -205,6 +205,12 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
             conn.rollback()
             log.exception("%s step failed", name)
             return None
+        finally:
+            # SQLite has one write lock. A step that wrote and returned without committing
+            # would keep it through the sleep that follows, and every tap in the app (save,
+            # vote, dismiss) would wait behind the worker. No step may leave one open.
+            if conn.in_transaction:
+                conn.commit()
 
     edited = await step("profile", lambda: profile.embed_pending(conn, embedder))
     await step("rank", lambda: rank_if_due(conn, now, force=bool(edited)))

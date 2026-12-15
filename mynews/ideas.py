@@ -601,6 +601,7 @@ def release_unchecked(conn: sqlite3.Connection) -> int:
 def plan_obvious_check(conn: sqlite3.Connection, now: datetime) -> int | None:
     """Before any search or judging: compare new ideas with the day's obvious ones."""
     release_unchecked(conn)
+    conn.commit()   # even when it changed nothing, the UPDATE opened a write transaction
     ids = [r[0] for r in conn.execute(
         "SELECT id FROM ideas WHERE obvious_checked = 0 AND status = 'spark' ORDER BY id LIMIT 12")]
     if not ids or not brain.may_plan(conn, "obvious_check", now, 3, 6):

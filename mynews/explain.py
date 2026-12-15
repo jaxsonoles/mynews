@@ -63,12 +63,13 @@ async def resolve(conn: sqlite3.Connection, fetcher: Fetcher, now: datetime,
             # Wikipedia rejects outright is recorded as a miss, so it cannot block the rest.)
             conn.execute("INSERT INTO kv (key, value) VALUES ('wiki_hold_until', ?) ON CONFLICT (key) "
                          "DO UPDATE SET value = excluded.value", (iso(now + timedelta(minutes=15)),))
+            conn.commit()
             break
         hit = parse_wiki(res.body) if res.body is not None else None
         conn.execute("UPDATE concepts SET wiki_title = ?, wiki_extract = ?, wiki_url = ?, "
                      "checked_at = ? WHERE key = ?", (*(hit or (None, None, None)), iso(now), r["key"]))
+        conn.commit()   # before the next request: the write lock is never held across the network
         done += 1
-    conn.commit()
     return done
 
 
