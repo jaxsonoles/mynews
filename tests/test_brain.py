@@ -397,3 +397,32 @@ def test_one_job_cut_short_by_a_restart_does_not_use_up_its_kinds_cap_but_a_seco
     assert not brain.may_plan(conn, "judge", later, 20, 2)                     # a second one is not: no crash loop
     conn.execute("UPDATE llm_jobs SET error = 'timed out' WHERE error = 'interrupted'")
     assert not brain.may_plan(conn, "judge", later, 20, 3)                     # an ordinary failure always counts
+
+
+_words = st.lists(st.text("abcdefg'", min_size=1, max_size=9), min_size=1, max_size=60)
+
+
+@given(_words, st.sets(st.integers(0, 59)), st.integers(0, 200))
+def test_prose_is_never_cut_inside_a_word(words, stops, limit):
+    text = " ".join(w + "." if i in stops else w for i, w in enumerate(words))
+    out = brain.as_prose(text, limit)
+    assert len(out) <= limit
+    assert out == brain.as_prose(out, limit)
+    if len(text) <= limit:
+        assert out == text
+        return
+    body = out.removesuffix("…")
+    assert text.startswith(body)
+    # What follows the cut is a space, unless not even one word fitted.
+    assert text[len(body)] == " " or " " not in text[:max(limit - 1, 0)]
+
+
+def test_prose_prefers_whole_sentences_and_keeps_most_of_the_text():
+    assert brain.as_prose("One two three. Four five six. Seven", 32) == "One two three. Four five six."
+    assert brain.as_prose("Yes. " + "word " * 40, 60).endswith("word…")
+    assert brain.as_prose('He said "no." Then he left the room', 20) == 'He said "no."'
+
+
+@given(st.one_of(st.none(), st.integers(), st.text(), st.lists(st.text())), st.integers(0, 50))
+def test_prose_survives_anything(value, limit):
+    assert len(brain.as_prose(value, limit)) <= limit

@@ -468,7 +468,7 @@ class Ideate:
             raw_ids = item.get("story_ids") if isinstance(item.get("story_ids"), list) else []
             cited = list(dict.fromkeys(i for i in raw_ids
                                        if isinstance(i, int) and not isinstance(i, bool) and i in lanes))
-            title, pitch = brain.as_str(item.get("title"), 120), brain.as_str(item.get("pitch"), 400)
+            title, pitch = brain.as_str(item.get("title"), 120), brain.as_prose(item.get("pitch"), 400)
             obvious = brain.as_int(item.get("obviousness"), 0, 100, 50)
             # No real story behind it means no why-now. A collision needs two stories from
             # two different areas, or it is not a collision.
@@ -503,10 +503,10 @@ class Ideate:
                 "INSERT INTO ideas (title, pitch, problem, who, why_now, chain, build, first_slice, "
                 "twist, lens, obviousness, queries, created_at, updated_at, vec) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (title, pitch, brain.as_str(item.get("problem"), 500), brain.as_str(item.get("who"), 300),
-                 brain.as_str(item.get("why_now"), 500), brain.as_str(item.get("chain"), 500),
-                 brain.as_str(item.get("build"), 600), brain.as_str(item.get("first_slice"), 400),
-                 brain.as_str(item.get("twist"), 400), lens, obvious,
+                (title, pitch, brain.as_prose(item.get("problem"), 500), brain.as_prose(item.get("who"), 300),
+                 brain.as_prose(item.get("why_now"), 500), brain.as_prose(item.get("chain"), 500),
+                 brain.as_prose(item.get("build"), 600), brain.as_prose(item.get("first_slice"), 400),
+                 brain.as_prose(item.get("twist"), 400), lens, obvious,
                  json.dumps(brain.as_str_list(item.get("queries"), 6, 80)), stamp, stamp, pack(vec)),
             ).lastrowid
             conn.executemany("INSERT OR IGNORE INTO idea_stories (idea_id, story_id) VALUES (?, ?)",
@@ -766,7 +766,7 @@ class Judge:
                 "scores = ?, gates = ?, objection = ?, cheapest_test = ?, fit = ?, "
                 "judge_obviousness = ? WHERE id = ?",
                 (stamp, stamp, crowd, json.dumps(neighbours), json.dumps(scores), json.dumps(gates),
-                 brain.as_str(item.get("objection"), 400), brain.as_str(item.get("cheapest_test"), 400),
+                 brain.as_prose(item.get("objection"), 400), brain.as_prose(item.get("cheapest_test"), 400),
                  fit_score({d: s["score"] for d, s in scores.items()}),
                  brain.as_int(item.get("obviousness"), 0, 100, 50), idea_id))
         # An idea the reviewer skipped is closed as unjudged. Left open it would be asked
