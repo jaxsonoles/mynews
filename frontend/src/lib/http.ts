@@ -1,6 +1,6 @@
 import { Connection } from "./connection"
 
-const PROBE_TIMEOUT_MS = 5_000
+const PROBE_TIMEOUT_MS = 4_000
 const SLOW_MS = 6_000
 /** Above the server's own 45 s limit for fetching an article. */
 const REQUEST_TIMEOUT_MS = 60_000
@@ -21,7 +21,8 @@ export async function send(path: string, init?: RequestInit): Promise<Response> 
     const sent = Date.parse(res.headers.get("date") ?? "")
     // The proxy answers 502 by itself while the app behind it is down.
     if (res.status >= 502 && res.status <= 504) connection.suspect()
-    else connection.answered(Number.isNaN(sent) ? null : sent)
+    else if (res.headers.has("x-saved-copy")) connection.savedCopy(Number.isNaN(sent) ? null : sent)
+    else connection.answered()
     return res
   } catch {
     connection.suspect()

@@ -20,9 +20,12 @@ export function ConnectionNotice() {
     let hiddenAt = Date.now()
     const onVisible = () => {
       if (document.hidden) hiddenAt = Date.now()
-      else connection.suspect(Date.now() - hiddenAt >= AWAY_MS)
+      else {
+        connection.suspect(Date.now() - hiddenAt >= AWAY_MS)
+        if (connection.get().offline) void connection.check()
+      }
     }
-    const onNetwork = () => connection.suspect()
+    const onNetwork = () => void connection.check()
     document.addEventListener("visibilitychange", onVisible)
     window.addEventListener("online", onNetwork)
     window.addEventListener("offline", onNetwork)

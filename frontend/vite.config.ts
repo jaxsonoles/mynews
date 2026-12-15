@@ -4,6 +4,16 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 
+/** Marks an answer that came from the phone's own copies (read in src/lib/http.ts). */
+const markSavedCopy = {
+  cachedResponseWillBeUsed: async ({ cachedResponse }: { cachedResponse?: Response }) => {
+    if (!cachedResponse) return null
+    const headers = new Headers(cachedResponse.headers)
+    headers.set("x-saved-copy", "1")
+    return new Response(cachedResponse.body, { status: cachedResponse.status, headers })
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -20,6 +30,11 @@ export default defineConfig({
       // did, and phones kept showing it. `offline.js` clears that one out.
       workbox: {
         cacheId: "mynews",
+        // A new version takes over at once. The plugin sets these itself only when
+        // injectRegister is "auto"; without them a phone keeps the old version for as
+        // long as any tab stays open.
+        skipWaiting: true,
+        clientsClaim: true,
         importScripts: ["offline.js"],
         globPatterns: ["assets/*.{js,css}", "assets/geist-latin-wght-*.woff2"],
         navigateFallback: null,
@@ -31,6 +46,13 @@ export default defineConfig({
             options: { cacheName: "mynews-shell", networkTimeoutSeconds: 3 },
           },
           {
+            // The files of whichever version the saved page belongs to, so the two always
+            // match even if a newer service worker is only half installed.
+            urlPattern: /\/assets\//,
+            handler: "CacheFirst",
+            options: { cacheName: "mynews-assets", expiration: { maxEntries: 40 } },
+          },
+          {
             // Only what is worth reading offline. Never the health probe or the stream.
             urlPattern:
               /\/api\/(top|recent|saved|brief|learn|ideas|signals|profile|stories\/\d+\/read)(\?[^/]*)?$/,
@@ -40,6 +62,7 @@ export default defineConfig({
               networkTimeoutSeconds: 4,
               expiration: { maxEntries: 150, maxAgeSeconds: 7 * 24 * 3600 },
               cacheableResponse: { statuses: [200] },
+              plugins: [markSavedCopy],
             },
           },
         ],

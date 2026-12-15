@@ -18,8 +18,8 @@ export type Deps = {
   later: (run: () => void, ms: number) => void
 }
 
-/** A response this old was not sent just now: it is a copy saved on the device. */
-export const SAVED_COPY_MS = 2 * 60_000
+/** One failed probe proves little (a phone waking up has no network for a moment). */
+export const CONFIRM_MS = 1_000
 export const RETRY_MS = [3_000, 5_000, 10_000]
 /** Between reloads for a server that was slow rather than gone, so they cannot loop. */
 export const RELOAD_GAP_MS = 60_000
@@ -27,9 +27,11 @@ export const RELOAD_GAP_MS = 60_000
 export class Connection {
   private state: ConnectionState = { offline: false, lastContact: null }
   private listeners = new Set<() => void>()
-  private reloaders = new Set<() => void>()
+  private reloaders = new Set<(hadCopies: boolean) => void>()
   private probing: Promise<void> | null = null
   private wantsReload = false
+  private hasCopies = false
+  private doubt = false
   private retryPending = false
   private failures = 0
   private lastReload = -Infinity
@@ -46,25 +48,32 @@ export class Connection {
     return () => void this.listeners.delete(listener)
   }
 
-  /** Called when views hold old data and the server can be reached again. */
-  onReload = (reload: () => void) => {
+  /**
+   * Called when views hold old data and the server can be reached again. `hadCopies`
+   * says that some of it came from saved copies, which may predate a save or a vote.
+   */
+  onReload = (reload: (hadCopies: boolean) => void) => {
     this.reloaders.add(reload)
     return () => void this.reloaders.delete(reload)
   }
 
-  /** A response arrived, sent by the server at `sentAt`: just now, or long ago and saved. */
-  answered(sentAt: number | null) {
-    const now = this.deps.now()
-    if (sentAt === null || now - sentAt < SAVED_COPY_MS) return this.contact(now)
-    this.contact(sentAt)
-    this.wantsReload = true
-    void this.check()
+  /** The server itself answered. */
+  answered() {
+    this.contact(this.deps.now())
+  }
+
+  /** The service worker answered with a copy the server had sent at `sentAt`. */
+  savedCopy(sentAt: number | null) {
+    if (sentAt !== null) this.contact(Math.min(sentAt, this.deps.now()))
+    this.hasCopies = true
+    this.suspect(true)
   }
 
   /** A request failed, hung, or a live stream dropped. */
   suspect(dataIsOld = false) {
     if (dataIsOld) this.wantsReload = true
-    void this.check()
+    // While offline the retries are already running at their own pace.
+    if (!this.state.offline) void this.check()
   }
 
   check(): Promise<void> {
@@ -79,18 +88,27 @@ export class Connection {
     this.probing = null
     const now = this.deps.now()
     if (!ok) {
+      if (!this.state.offline && !this.doubt && !this.hasCopies) {
+        this.doubt = true
+        this.deps.later(() => this.doubt && void this.check(), CONFIRM_MS)
+        return
+      }
+      this.doubt = false
       this.set({ ...this.state, offline: true })
       this.scheduleRetry()
       return
     }
     const wasOffline = this.state.offline
     this.failures = 0
+    this.doubt = false
     this.set({ offline: false, lastContact: now })
     const due = wasOffline || (this.wantsReload && now - this.lastReload >= RELOAD_GAP_MS)
     this.wantsReload = false
     if (!due) return
     this.lastReload = now
-    this.reloaders.forEach((reload) => reload())
+    const hadCopies = this.hasCopies
+    this.hasCopies = false
+    this.reloaders.forEach((reload) => reload(hadCopies))
   }
 
   private scheduleRetry() {

@@ -7,6 +7,19 @@ type Change = (stories: Story[]) => Story[]
 
 const KEY = ["stories"]
 
+let pending: ReturnType<typeof setTimeout> | undefined
+/**
+ * Fetch the first lists again so the copies the service worker keeps for offline use
+ * include the change. What is on screen is left alone: it must not reorder mid-read.
+ */
+function refreshCopies() {
+  clearTimeout(pending)
+  pending = setTimeout(() => {
+    api.top().catch(() => undefined)
+    api.recent(null, null).catch(() => undefined)
+  }, 2000)
+}
+
 /**
  * Apply a change to every cached list that may show a story, at once. Refetches in
  * flight are cancelled first so they cannot overwrite it, and the previous lists
@@ -34,7 +47,10 @@ function useStoryMutation<V>(run: (v: V) => Promise<unknown>, change: (v: V) => 
         client.setQueryData(key, data)
       }
     },
-    onSettled: () => client.invalidateQueries({ queryKey: [...KEY, "saved"] }),
+    onSettled: () => {
+      refreshCopies()
+      return client.invalidateQueries({ queryKey: [...KEY, "saved"] })
+    },
   })
 }
 

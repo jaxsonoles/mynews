@@ -16,10 +16,12 @@ const queryClient = new QueryClient({
   },
 })
 
-connection.onReload(() => {
-  // Recent keeps its place: its own button offers what is newer.
+connection.onReload((hadCopies) => {
+  // Recent keeps its place, because its own button offers what is newer, unless it may
+  // be showing a saved copy from before a save, a vote or a dismissal.
   queryClient.invalidateQueries({
-    predicate: ({ queryKey, state }) => !(queryKey[1] === "recent" && state.status === "success"),
+    predicate: ({ queryKey, state }) =>
+      hadCopies || !(queryKey[1] === "recent" && state.status === "success"),
   })
 })
 
