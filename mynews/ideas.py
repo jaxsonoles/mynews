@@ -302,10 +302,13 @@ def reference_ok(source: str, ref: str, dim: str, cited: set[int], n_results: in
     then says about it is its judgment; whether the thing exists is not.
     """
     ref = ref.strip()
+    number = ref.lstrip("#")
+    # isdigit() alone is true for characters like '¹' that int() cannot read.
+    number = int(number) if number.isascii() and number.isdigit() and len(number) < 12 else None
     if source == "story":
-        return ref.lstrip("#").isdigit() and int(ref.lstrip("#")) in cited
+        return number is not None and number in cited
     if source == "result":
-        return ref.lstrip("#").isdigit() and int(ref.lstrip("#")) < n_results
+        return number is not None and number < n_results
     if source == "web":
         return ref.rstrip(".,;/") in {u.rstrip("/") for u in urls}
     if source == "profile":
