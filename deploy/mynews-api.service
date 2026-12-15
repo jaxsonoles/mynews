@@ -1,0 +1,25 @@
+# systemd *user* unit: the HTTP API and the built frontend. Install with:
+#   cp deploy/mynews-*.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now mynews-api mynews-worker
+# Reached over Tailscale only (it binds 127.0.0.1):
+#   tailscale serve --bg --https=8444 http://127.0.0.1:8940
+#
+# The service runs from this checkout. After changing backend code:
+#   systemctl --user restart mynews-api mynews-worker
+# After changing the frontend: `npm run build` in frontend/ (no restart needed).
+
+[Unit]
+Description=MyNews — API and web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/mynews
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/uv run --no-sync python -m mynews api
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target
