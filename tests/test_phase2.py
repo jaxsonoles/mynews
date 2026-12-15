@@ -192,7 +192,7 @@ class WikiFetcher:
     def __init__(self, bodies):
         self.bodies = list(bodies)
 
-    async def get(self, url, etag=None, last_modified=None):
+    async def get(self, url, etag=None, last_modified=None, **kw):
         body = self.bodies.pop(0)
         return FetchResult("ok", body) if body is not None else FetchResult("HTTP 503")
 
@@ -503,3 +503,19 @@ def test_wikipedia_lookups_back_off_after_a_failure():
     assert asyncio.run(explain.resolve(conn, fetcher, NOW + timedelta(minutes=5), limit=5)) == 0
     assert len(fetcher.bodies) == 3                                   # and held off
     assert asyncio.run(explain.resolve(conn, fetcher, NOW + timedelta(minutes=16), limit=5)) == 3
+
+
+def test_a_lookup_wikipedia_rejects_is_a_miss_and_does_not_block_the_rest():
+    conn = memory_db()
+    for name in ("Bad title", "Tariff"):
+        conn.execute("INSERT INTO concepts (key, name) VALUES (?, ?)", (triage.concept_key(name), name))
+
+    class Rejecting(WikiFetcher):
+        async def get(self, url, etag=None, last_modified=None, **kw):
+            body = self.bodies.pop(0)
+            return FetchResult("HTTP 400") if body == "reject" else FetchResult("ok", body)
+
+    assert asyncio.run(explain.resolve(conn, Rejecting(["reject", wiki_body()]), NOW, limit=5)) == 2
+    cards = explain.cards(conn, ["Bad title", "Tariff"])
+    assert cards[0]["wiki"] is None and cards[1]["wiki"]["title"] == "Tariff"
+    assert conn.execute("SELECT count(*) FROM concepts WHERE checked_at IS NULL").fetchone()[0] == 0

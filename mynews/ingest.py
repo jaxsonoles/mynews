@@ -48,6 +48,8 @@ _ACTIVE_ROW = ("SELECT id, vec_sum, n_vec, last_item_at, (SELECT group_concat(DI
 
 
 def _add_row(active: ActiveStories, r: sqlite3.Row) -> None:
+    if len(r["vec_sum"]) != tuning.EMBED_DIM * 4:
+        return  # left over from another embedding model: not comparable, so not a candidate
     active.add(r["id"], unpack(r["vec_sum"]), r["n_vec"], parse(r["last_item_at"]).timestamp(),
                set((r["sources"] or "").split(",")) - {""})
 

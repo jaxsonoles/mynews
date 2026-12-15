@@ -83,7 +83,7 @@ class Pages:
     def __init__(self, pages):
         self.pages, self.fetched = pages, []
 
-    async def get(self, url, etag=None, last_modified=None):
+    async def get(self, url, etag=None, last_modified=None, **kw):
         self.fetched.append(url)
         body = self.pages.get(url)
         return FetchResult("ok", body.encode()) if body else FetchResult("HTTP 503")
@@ -184,3 +184,25 @@ def test_page_furniture_before_the_article_is_dropped_but_real_lists_are_kept():
     assert blocks == [{"t": "p", "x": "The report begins here today."}, {"t": "li", "x": "a real point"},
                       {"t": "li", "x": "Published"}]
     assert reader.to_blocks("# Title\n- Published")[0] == {"t": "h", "x": "Title"}
+
+
+def test_an_oversized_or_tag_heavy_page_is_refused_before_parsing():
+    import time
+    huge = "<html><body>" + "<p>w</p>" * (tuning.READER_MAX_TAGS) + "</body></html>"
+    started = time.monotonic()
+    assert reader.extract(huge).status == "error" and reader.extract(huge.encode()).status == "error"
+    assert reader.extract("x" * (tuning.READER_MAX_HTML_BYTES + 1)).status == "error"
+    assert time.monotonic() - started < 1.0
+
+
+def test_the_reader_only_asks_for_public_addresses_and_parses_off_the_event_loop():
+    conn = memory_db_with(OUTLETS[2:3])
+    asked = {}
+
+    class Watching(Pages):
+        async def get(self, url, etag=None, last_modified=None, **kw):
+            asked.update(kw)
+            return await super().get(url)
+
+    read(conn, Watching({"https://reuters.com/a": ARTICLE}))
+    assert asked == {"public_only": True, "deadline": tuning.READER_FETCH_SECONDS}

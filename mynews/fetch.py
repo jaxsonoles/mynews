@@ -1,7 +1,9 @@
 """Polite HTTP: conditional GET, one request per host at a time, jitter, backoff."""
 import asyncio
+import ipaddress
 import random
 import re
+import socket
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
@@ -34,14 +36,47 @@ def next_due(now: datetime, every_min: int, fail_count: int) -> datetime:
     return now + timedelta(minutes=min(wait, max(every_min, tuning.BACKOFF_CAP_MINUTES)))
 
 
+def public_address(host: str, addresses: list[str]) -> bool:
+    """True when every address a host resolves to is a public internet address.
+
+    Article links come from feeds written by strangers. Without this, a link to
+    127.0.0.1, a LAN router, a tailnet machine or a cloud metadata address would be
+    fetched from inside the network and its text shown in the reader.
+    """
+    if not host or not addresses:
+        return False
+    for raw in addresses:
+        try:
+            ip = ipaddress.ip_address(raw.split("%")[0])
+        except ValueError:
+            return False
+        if getattr(ip, "ipv4_mapped", None):
+            ip = ip.ipv4_mapped
+        if not ip.is_global or ip.is_multicast:
+            return False   # private, loopback, link-local, CGNAT (tailnet), reserved
+    return True
+
+
+async def _resolve(host: str) -> list[str]:
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return []
+    return sorted({info[4][0] for info in infos})
+
+
 class Fetcher:
-    def __init__(self, client: httpx.AsyncClient, rng: random.Random | None = None) -> None:
+    def __init__(self, client: httpx.AsyncClient, rng: random.Random | None = None,
+                 resolve=_resolve) -> None:
         self._client = client
         self._rng = rng or random.Random()
         self._locks: dict[str, asyncio.Lock] = {}
+        self._resolve = resolve
 
-    async def get(self, url: str, etag: str | None = None,
-                  last_modified: str | None = None) -> FetchResult:
+    async def get(self, url: str, etag: str | None = None, last_modified: str | None = None,
+                  public_only: bool = False, deadline: float | None = None) -> FetchResult:
+        """One polite GET. `public_only` is for links that came out of fetched content
+        (article pages): every hop, including redirects, must resolve to a public address."""
         headers = {}
         if etag:
             headers["If-None-Match"] = etag
@@ -53,18 +88,34 @@ class Fetcher:
             try:
                 # httpx timeouts bound each read, not the request: a server dripping one
                 # byte a second would hold the whole polling cycle without this.
-                return await asyncio.wait_for(self._read(url, headers, etag, last_modified),
-                                              tuning.FETCH_DEADLINE_SECONDS)
+                read = self._read_public(url, headers) if public_only \
+                    else self._read(url, headers, etag, last_modified, follow=True)
+                return await asyncio.wait_for(read, deadline or tuning.FETCH_DEADLINE_SECONDS)
             except TimeoutError:
                 return FetchResult("timed out")
             except httpx.HTTPError as e:
                 return FetchResult(f"{type(e).__name__}: {e}"[:120])
 
-    async def _read(self, url: str, headers: dict, etag: str | None,
-                    last_modified: str | None) -> FetchResult:
-        async with self._client.stream("GET", url, headers=headers) as r:
+    async def _read_public(self, url: str, headers: dict) -> FetchResult:
+        """Follow redirects by hand, refusing any hop that is not a public web address."""
+        for _ in range(tuning.FETCH_MAX_REDIRECTS + 1):
+            parts = urlsplit(url)
+            host = parts.hostname or ""
+            if parts.scheme not in ("http", "https") or not public_address(host, await self._resolve(host)):
+                return FetchResult("refused: not a public address")
+            res = await self._read(url, headers, None, None, follow=False)
+            if not res.status.startswith("redirect "):
+                return res
+            url = res.status[len("redirect "):]
+        return FetchResult("too many redirects")
+
+    async def _read(self, url: str, headers: dict, etag: str | None, last_modified: str | None,
+                    follow: bool) -> FetchResult:
+        async with self._client.stream("GET", url, headers=headers, follow_redirects=follow) as r:
             if r.status_code == 304:
                 return FetchResult("not modified", etag=etag, last_modified=last_modified)
+            if not follow and r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+                return FetchResult("redirect " + str(r.url.join(r.headers["location"])))
             if r.status_code != 200:
                 return FetchResult(f"HTTP {r.status_code}")
             chunks, size = [], 0
@@ -78,7 +129,7 @@ class Fetcher:
 
     async def page_title(self, url: str) -> str:
         """Best-effort title of a page, for sources that only list URLs."""
-        res = await self.get(url)
+        res = await self.get(url, public_only=True)
         if res.body is None:
             return ""
         m = _TITLE.search(res.body[:200_000].decode("utf-8", "replace"))

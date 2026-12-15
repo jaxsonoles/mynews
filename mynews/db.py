@@ -229,6 +229,16 @@ MIGRATIONS = [
     CREATE INDEX llm_jobs_kind ON llm_jobs (kind, created_at);
     CREATE INDEX events_kind ON events (kind, story_id);
     """,
+    # 5 — obvious-idea baseline: what the fast model proposes first, to measure ideas against
+    """
+    CREATE TABLE idea_baseline (
+        id   INTEGER PRIMARY KEY,
+        day  TEXT NOT NULL,
+        text TEXT NOT NULL,
+        vec  BLOB NOT NULL
+    );
+    CREATE INDEX idea_baseline_day ON idea_baseline (day);
+    """,
 ]
 
 

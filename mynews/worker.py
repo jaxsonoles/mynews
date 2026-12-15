@@ -154,7 +154,8 @@ def prune(conn: sqlite3.Connection, now: datetime) -> int:
 
 def handlers(embedder: Embedder) -> dict[str, brain.Handler]:
     return {"triage": triage.Triage(), "merge": merge.Judge(), "mute_check": triage.MuteCheck(),
-            "ideate": ideas.Ideate(embedder), "judge_ideas": ideas.Judge(),
+            "baseline": ideas.Baseline(embedder), "ideate": ideas.Ideate(embedder),
+            "judge_ideas": ideas.Judge(),
             "profile_review": profile.Review()}
 
 
@@ -165,16 +166,22 @@ def rank_if_due(conn: sqlite3.Connection, now: datetime, force: bool = False) ->
     """Rescore stories when something changed, or every few minutes for time decay.
 
     Ranking rewrites a row per recent story. Doing that on every 30-second pass was
-    about 2 GB of disk writes a day for scores that had barely moved.
+    about 2 GB of disk writes a day for scores that had barely moved. The API raises
+    the `rank_dirty` flag when the reader votes, hides, saves or edits the profile.
     """
     newest = conn.execute("SELECT coalesce(max(id), 0) FROM items").fetchone()[0]
+    dirty = conn.execute("SELECT 1 FROM kv WHERE key = 'rank_dirty'").fetchone() is not None
     since = (now - _ranked["at"]).total_seconds() if _ranked["at"] else None
-    fresh_items = newest != _ranked["newest_item"]
-    if not (force or since is None or since >= tuning.RANK_MAX_GAP_SECONDS
-            or (fresh_items and since >= tuning.RANK_MIN_GAP_SECONDS)):
+    changed = dirty or newest != _ranked["newest_item"]
+    due = (force or since is None or since < 0            # first pass, or the clock stepped back
+           or since >= tuning.RANK_MAX_GAP_SECONDS
+           or (changed and since >= tuning.RANK_MIN_GAP_SECONDS))
+    if not due:
         return 0
-    _ranked.update(at=now, newest_item=newest)
-    return ranker.tick(conn, now)
+    conn.execute("DELETE FROM kv WHERE key = 'rank_dirty'")
+    scored = ranker.tick(conn, now)
+    _ranked.update(at=now, newest_item=newest)   # only once it has succeeded: a failure retries
+    return scored
 
 
 async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedder,
@@ -200,7 +207,8 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
         conn, fetcher, [i for i, _ in ranker.top(conn, now)], now))
     await step("prior art", lambda: novelty.search_next(conn, fetcher, now))
     for name, plan in (("triage", triage.plan), ("merges", merge.plan),
-                       ("mute checks", triage.plan_mute_check), ("ideas", ideas.plan_generation),
+                       ("mute checks", triage.plan_mute_check), ("idea baseline", ideas.plan_baseline),
+                       ("ideas", ideas.plan_generation),
                        ("judging", ideas.plan_judging), ("profile review", profile.plan_review)):
         await step(f"plan {name}", lambda plan=plan: plan(conn, now))
     await step("prune", lambda: prune(conn, now))

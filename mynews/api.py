@@ -151,6 +151,11 @@ def idea_json(conn: sqlite3.Connection, r: sqlite3.Row) -> dict:
     }
 
 
+def touch_ranking(conn: sqlite3.Connection) -> None:
+    """Ask the worker to re-rank soon: the reader just told us something about what they want."""
+    conn.execute("INSERT OR IGNORE INTO kv (key, value) VALUES ('rank_dirty', '1')")
+
+
 def create_app(cfg: Config | None = None) -> FastAPI:
     cfg = cfg or load()
     open_db(cfg.db_path).close()  # run migrations once, up front
@@ -221,7 +226,13 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn = connect(cfg.db_path)
         try:
             story = get_story(conn, story_id)
-            used, art, options = await reader.read_story(conn, app.state.fetcher, story["id"], utcnow(), item)
+            try:
+                used, art, options = await asyncio.wait_for(
+                    reader.read_story(conn, app.state.fetcher, story["id"], utcnow(), item),
+                    tuning.READER_TOTAL_SECONDS)
+            except TimeoutError:
+                # Never leave the reader waiting on slow publishers: answer with the summary.
+                used, art, options = None, reader.Article("unavailable"), reader.candidates(conn, story["id"])
             return {
                 "story": story_json(conn, story),
                 "status": art.status, "title": art.title, "byline": art.byline, "blocks": art.blocks,
@@ -240,6 +251,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                      (story_id, iso(utcnow())))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'save', ?)",
                      (iso(utcnow()), story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"saved": True}
 
@@ -297,6 +309,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn.execute("UPDATE stories SET vote = ? WHERE id = ?", (body.value, story_id))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, ?, ?)",
                      (iso(utcnow()), {1: "up", -1: "down", 0: "unvote"}[body.value], story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"vote": body.value}
 
@@ -306,6 +319,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
         conn.execute("UPDATE stories SET dismissed = 1 WHERE id = ?", (story_id,))
         conn.execute("INSERT INTO events (ts, kind, story_id) VALUES (?, 'dismiss', ?)",
                      (iso(utcnow()), story_id))
+        touch_ranking(conn)
         conn.commit()
         return {"dismissed": True}
 
@@ -344,6 +358,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             conn.execute("UPDATE profile_entries SET weight = ? WHERE id = ?", (body.weight, entry_id))
         if body.status is not None:
             conn.execute("UPDATE profile_entries SET status = ? WHERE id = ?", (body.status, entry_id))
+        touch_ranking(conn)
         conn.commit()
         return {"ok": True}
 
@@ -371,7 +386,9 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     def list_ideas(conn: sqlite3.Connection = Depends(db)) -> dict:
         rows = conn.execute("SELECT * FROM ideas ORDER BY (surfaced_on IS NULL), surfaced_on DESC, "
                             "fit DESC, id DESC LIMIT 300").fetchall()
+        last = conn.execute("SELECT value FROM kv WHERE key = 'ideas_last_run'").fetchone()
         return {"ideas": [idea_json(conn, r) for r in rows],
+                "last_run": brain.json_dict(last[0]) if last else None,
                 "limits": {"sparks_per_day": tuning.IDEA_SPARKS_PER_DAY,
                            "validating": tuning.IDEA_VALIDATING_LIMIT}}
 

@@ -17,8 +17,16 @@ from mynews.timeutil import iso
 from .conftest import NOW
 
 
+class NoNetwork:
+    """Stands in for the fetcher so no test can reach the network by accident, or
+    inherit another test's fake."""
+
+    async def get(self, url, **kw):
+        raise AssertionError(f"test tried to fetch {url}")
+
+
 _shared: dict = {}
-_TABLES = ("idea_stories", "ideas", "articles", "merge_candidates", "concepts", "profile_entries",
+_TABLES = ("idea_baseline", "idea_stories", "ideas", "articles", "merge_candidates", "concepts", "profile_entries",
            "llm_jobs", "kv", "events", "saved", "items", "stories", "sources")
 
 
@@ -37,6 +45,7 @@ def make(stories: list[tuple[int, str]]):
         client.__enter__()          # run the app's lifespan once, for the reader's fetcher
         client.tmp = tmp            # tests reach the database through client.tmp.name
         _shared.update(cfg=cfg, client=client)
+    _shared["client"].app.state.fetcher = NoNetwork()   # a test that reads replaces it
     conn = open_db(_shared["cfg"].db_path)
     for table in _TABLES:
         conn.execute(f"DELETE FROM {table}")
@@ -382,7 +391,7 @@ class OnePage:
     def __init__(self, body):
         self.body, self.urls = body, []
 
-    async def get(self, url, etag=None, last_modified=None):
+    async def get(self, url, etag=None, last_modified=None, **kw):
         from mynews.fetch import FetchResult
         self.urls.append(url)
         return FetchResult("ok", self.body.encode()) if self.body else FetchResult("HTTP 500")
@@ -419,3 +428,26 @@ def test_reading_time_is_recorded_and_only_real_reading_counts_as_interest():
     assert client.post("/api/events", json={"kind": "impression", "story_id": 1}).status_code == 422
     conn = open_db(client.tmp.name + "/t.db")
     assert ranker._opened(conn) == {2, 3}      # a four-second bounce is not interest
+
+
+def test_feedback_and_profile_edits_ask_for_a_prompt_re_rank():
+    client = make([(1, "ai")])
+    path = client.tmp.name + "/t.db"
+    flag = lambda: open_db(path).execute("SELECT count(*) FROM kv WHERE key = 'rank_dirty'").fetchone()[0]  # noqa: E731
+
+    def cleared():
+        conn = open_db(path)
+        conn.execute("DELETE FROM kv WHERE key = 'rank_dirty'")
+        conn.commit()
+
+    assert flag() == 0
+    for act in (lambda: client.put("/api/stories/1/vote", json={"value": 1}),
+                lambda: client.put("/api/stories/1/saved"),
+                lambda: client.put("/api/stories/1/dismissed")):
+        act()
+        assert flag() == 1
+        cleared()
+    new = client.post("/api/profile", json={"kind": "interest", "text": "ports"}).json()["id"]
+    cleared()
+    client.patch(f"/api/profile/{new}", json={"weight": 0.5})     # a weight change keeps the vector...
+    assert flag() == 1                                             # ...so it must ask for the re-rank itself

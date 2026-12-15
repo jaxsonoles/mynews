@@ -6,6 +6,7 @@ import { Notice, StoryList, StoryListSkeleton } from "@/components/story-list"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { type Idea, ideasApi } from "@/lib/api"
+import { timeAgo } from "@/lib/format"
 
 function Group({ title, hint, ideas }: { title: string; hint?: string; ideas: Idea[] }) {
   if (ideas.length === 0) return null
@@ -65,6 +66,14 @@ export function Ideas() {
               ideas={sparks.filter((i) => !i.surfaced_on)}
             />
           </>
+        )}
+        {ideas.data?.last_run && (
+          <p className="pt-6 text-xs text-muted-foreground">
+            Last generation ({timeAgo(ideas.data.last_run.at)}): {ideas.data.last_run.drafts} drafts,{" "}
+            {ideas.data.last_run.proposed} proposed, {ideas.data.last_run.kept} kept.{" "}
+            {ideas.data.last_run.obvious} dropped for being too close to what a quick first pass
+            suggested, {ideas.data.last_run.duplicate} as repeats.
+          </p>
         )}
       </TabsContent>
 

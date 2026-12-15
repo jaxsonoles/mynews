@@ -5,6 +5,7 @@ import sqlite3
 from datetime import UTC, datetime
 
 import numpy as np
+import pytest
 from hypothesis import settings
 
 from mynews import tuning
@@ -64,3 +65,13 @@ def add_source(conn, sid="src", lane="world", cluster="embed") -> Source:
                  "VALUES (?, ?, ?, ?, ?)", (src.id, src.lane, src.kind, src.url, src.every))
     conn.commit()
     return src
+
+
+@pytest.fixture(autouse=True)
+def _fresh_module_state():
+    """The ranker caches its fitted model and the worker remembers when it last ranked.
+    Neither may leak from one test into the next."""
+    from mynews import ranker, worker
+    ranker._cache.clear()
+    worker._ranked.update(at=None, newest_item=-1)
+    yield

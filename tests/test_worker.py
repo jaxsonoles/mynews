@@ -1,5 +1,7 @@
 """The polling cycle with a fake network: scheduling, failure isolation, conditional GET."""
 import asyncio
+
+import pytest
 from datetime import timedelta
 
 from mynews import tuning
@@ -23,7 +25,7 @@ class FakeFetcher:
         self.responses = responses
         self.calls: list[tuple[str, str | None]] = []
 
-    async def get(self, url, etag=None, last_modified=None) -> FetchResult:
+    async def get(self, url, etag=None, last_modified=None, **kw) -> FetchResult:
         self.calls.append((url, etag))
         res = self.responses[url]
         if isinstance(res, Exception):
@@ -120,7 +122,7 @@ def test_pages_left_for_later_are_not_hidden_behind_a_304():
         for i in range(pages)) + b"</urlset>"
 
     class Honest(FakeFetcher):
-        async def get(self, url, etag=None, last_modified=None):
+        async def get(self, url, etag=None, last_modified=None, **kw):
             self.calls.append((url, etag))
             return FetchResult("not modified", etag=etag) if etag == "v1" else FetchResult("ok", body, etag="v1")
 
@@ -163,3 +165,36 @@ def test_a_failed_ingest_cannot_attach_later_items_to_the_wrong_story():
     assert statuses["a"].startswith("ingest error")
     rows = {r["title"]: r["story_id"] for r in conn.execute("SELECT title, story_id FROM items")}
     assert len(rows) == 2 and len(set(rows.values())) == 2  # farm bill is not in the volcano story
+
+
+# --- when ranking runs -----------------------------------------------------
+
+def test_ranking_runs_on_change_or_every_few_minutes_and_retries_after_a_failure(monkeypatch):
+    from mynews import worker
+    conn = memory_db()
+    ticks = []
+    state = {"fail": False}
+
+    def tick(conn_, now):
+        if state["fail"]:
+            raise RuntimeError("boom")
+        ticks.append(now)
+        return 1
+
+    monkeypatch.setattr(worker.ranker, "tick", tick)
+    at = lambda s: NOW + timedelta(seconds=s)  # noqa: E731
+    assert worker.rank_if_due(conn, at(0)) == 1                       # first pass always ranks
+    assert worker.rank_if_due(conn, at(30)) == 0                      # nothing changed
+    assert worker.rank_if_due(conn, at(tuning.RANK_MAX_GAP_SECONDS)) == 1   # time decay
+    conn.execute("INSERT INTO kv (key, value) VALUES ('rank_dirty', '1')")   # a vote or a profile edit
+    t = tuning.RANK_MAX_GAP_SECONDS
+    assert worker.rank_if_due(conn, at(t + 20)) == 0                  # too soon after the last one
+    assert worker.rank_if_due(conn, at(t + tuning.RANK_MIN_GAP_SECONDS)) == 1
+    assert conn.execute("SELECT count(*) FROM kv WHERE key = 'rank_dirty'").fetchone()[0] == 0
+    state["fail"] = True
+    with pytest.raises(RuntimeError):
+        worker.rank_if_due(conn, at(2 * t + 400))
+    state["fail"] = False
+    assert worker.rank_if_due(conn, at(2 * t + 430)) == 1             # a failure is retried on the next pass
+    assert worker.rank_if_due(conn, at(-3600)) == 1                   # the clock stepped back: rank anyway
+    assert worker.rank_if_due(conn, at(-3600 + 30), force=True) == 1  # a profile edit forces it

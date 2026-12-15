@@ -188,7 +188,19 @@ export type Idea = {
 
 export const ideasApi = {
   list: () =>
-    request<{ ideas: Idea[]; limits: { sparks_per_day: number; validating: number } }>("/api/ideas"),
+    request<{
+      ideas: Idea[]
+      last_run: {
+        lens: string
+        at: string
+        drafts: number
+        proposed: number
+        kept: number
+        obvious: number
+        duplicate: number
+      } | null
+      limits: { sparks_per_day: number; validating: number }
+    }>("/api/ideas"),
   setStatus: async (id: number, status: IdeaStatus, reason = "") => {
     const res = await fetch(`/api/ideas/${id}`, json("PATCH", { status, reason }))
     if (!res.ok) {

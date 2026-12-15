@@ -46,6 +46,7 @@ FETCH_CONCURRENCY = 6
 HOST_JITTER_SECONDS = (0.3, 1.5)
 FETCH_DEADLINE_SECONDS = 45.0  # whole request, including a slow body
 FETCH_MAX_BYTES = 8_000_000
+FETCH_MAX_REDIRECTS = 5
 BACKOFF_CAP_MINUTES = 24 * 60
 WORKER_TICK_SECONDS = 30
 
@@ -110,6 +111,11 @@ IDEA_VALIDATING_LIMIT = 3
 IDEA_JUDGE_BATCH = 6
 IDEA_JUDGE_GAP_MINUTES = 20
 IDEA_JUDGE_DAILY_CAP = 3
+IDEA_OBVIOUS_COS = 0.87           # an idea this close to a baseline 'first thing anyone would
+                                  # propose' idea is dropped. Starting value, same as the
+                                  # duplicate cut; not yet calibrated on its own data.
+IDEA_BASELINE_DAYS = 3            # baselines from this many days are compared against
+IDEA_JUDGE_OBVIOUS_MAX = 70       # the reviewer rating an idea above this keeps it off the shortlist
 IDEA_MIN_DRAFTS = 8                # with fewer drafts the "discard the obvious half" rule cannot be checked
 IDEA_CANDIDATES_MAX = 36
 
@@ -117,3 +123,7 @@ IDEA_CANDIDATES_MAX = 36
 READER_PREFETCH_PER_TICK = 2      # articles fetched ahead per worker pass, for stories on Top
 ARTICLE_RETENTION_DAYS = 30       # cached article text is dropped after this, unless saved
 READ_SECONDS_FOR_INTEREST = 30    # reading this long counts as mild interest
+READER_FETCH_SECONDS = 15         # per outlet
+READER_TOTAL_SECONDS = 25         # for opening one story, across outlets
+READER_MAX_HTML_BYTES = 3_000_000 # a larger page is not parsed at all
+READER_MAX_TAGS = 60_000          # '<' characters; an article page has a few thousand

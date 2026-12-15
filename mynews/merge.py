@@ -42,9 +42,11 @@ def resolve(conn: sqlite3.Connection, story_id: int) -> int:
 def merged_mute(a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
     """(muted, mute_checked) of two stories folded into one.
 
-    The model's decisions win over suspicion, and when its two decisions disagree the
-    story is shown: hiding something wanted is the worse mistake. A suspect that the
-    model has not looked at stays an unchecked suspect, so it still gets its check.
+    The model's decisions win over suspicion. If the model cleared either story, the
+    merged story is shown, even when the other was confirmed or only suspected: they
+    are the same event, and hiding something wanted is the worse mistake. Only when
+    neither has been looked at does a suspect stay an unchecked suspect, so that it
+    still gets its check.
     """
     cleared = (0, 1) in (a, b)
     confirmed = 2 in (a[0], b[0])

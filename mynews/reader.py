@@ -11,6 +11,7 @@ own reading. Three limits are deliberate:
 - Output is plain text blocks. No markup from the page is kept, so nothing fetched
   can run or restyle anything in the app.
 """
+import asyncio
 import json
 import sqlite3
 import warnings
@@ -72,12 +73,19 @@ def to_blocks(markdown: str) -> list[dict]:
 
 
 def extract(html: bytes | str, url: str = "") -> Article:
-    """Pull the readable article out of a page. Never raises."""
+    """Pull the readable article out of a page. Never raises.
+
+    Parsing cost grows with the size of the page, and a page built to be slow took
+    minutes, so an oversized page is refused before it is parsed.
+    """
+    tags = html.count(b"<" if isinstance(html, bytes) else "<")
+    if len(html) > tuning.READER_MAX_HTML_BYTES or tags > tuning.READER_MAX_TAGS:
+        return Article("error")
     try:
         text = trafilatura.extract(html, url=url or None, output_format="markdown",
                                    include_comments=False, include_tables=False, include_images=False,
                                    include_links=False, favor_precision=True) or ""
-        meta = trafilatura.extract_metadata(html)
+        meta = trafilatura.extract_metadata(html) if text else None
     except Exception:  # a parser crash on a hostile page is an unreadable page, nothing more
         return Article("error")
     blocks = to_blocks(text)
@@ -126,8 +134,11 @@ async def load(conn: sqlite3.Connection, fetcher: Fetcher, item: sqlite3.Row, no
     hit = cached(conn, item["id"], now)
     if hit is not None:
         return hit
-    res = await fetcher.get(item["url"])
-    art = extract(res.body, item["url"]) if res.body is not None else Article("unavailable")
+    # Article links come from feeds: only public addresses, a short deadline, and the
+    # parsing off the event loop so one heavy page cannot stall the app.
+    res = await fetcher.get(item["url"], public_only=True, deadline=tuning.READER_FETCH_SECONDS)
+    art = await asyncio.to_thread(extract, res.body, item["url"]) if res.body is not None \
+        else Article("unavailable")
     conn.execute(
         "INSERT OR REPLACE INTO articles (item_id, url, status, title, byline, blocks, words, fetched_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

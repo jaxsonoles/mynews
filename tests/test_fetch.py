@@ -108,3 +108,88 @@ def test_a_network_error_is_reported_not_raised(monkeypatch):
 
     res = fetch(handler, monkeypatch)
     assert res.status.startswith("ConnectError") and not res.ok
+
+
+# --- links from fetched content may only reach the public internet ----------
+
+from hypothesis import given as _given  # noqa: E402
+from hypothesis import strategies as _st  # noqa: E402
+
+from mynews.fetch import public_address  # noqa: E402
+
+PRIVATE = ["127.0.0.1", "10.1.2.3", "172.16.0.9", "192.168.1.1", "169.254.169.254", "100.64.0.21", "0.0.0.0",
+           "::1", "fe80::1", "fd7a:115c:a1e0::1", "::ffff:10.0.0.1", "224.0.0.251", "240.0.0.1"]
+
+
+@pytest.mark.parametrize("address", PRIVATE)
+def test_private_loopback_link_local_and_tailnet_addresses_are_not_public(address):
+    assert public_address("host.example", [address]) is False
+    assert public_address("host.example", ["8.8.8.8", address]) is False   # one bad address is enough
+
+
+def test_public_addresses_pass_and_unresolvable_hosts_do_not():
+    assert public_address("example.com", ["93.184.216.34"]) and public_address("x", ["2606:4700:4700::1111"])
+    assert not public_address("example.com", []) and not public_address("", ["8.8.8.8"])
+    assert not public_address("example.com", ["not an address"])
+
+
+@_given(_st.ip_addresses())
+def test_only_globally_routable_addresses_count_as_public(ip):
+    assert public_address("h", [str(ip)]) == (ip.is_global and not ip.is_multicast
+                                              and not (getattr(ip, "ipv4_mapped", None) is not None
+                                                       and not ip.ipv4_mapped.is_global))
+
+
+def public_fetch(handler, resolve, monkeypatch):
+    monkeypatch.setattr(tuning, "HOST_JITTER_SECONDS", (0.0, 0.0))
+    seen = []
+
+    def wrapped(req):
+        seen.append(str(req.url))
+        return handler(req)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(wrapped), follow_redirects=True) as client:
+            async def fake_resolve(host):
+                return resolve.get(host, [])
+            return await Fetcher(client, random.Random(0), fake_resolve).get(
+                "https://news.example/article", public_only=True)
+
+    return asyncio.run(go()), seen
+
+
+def test_a_link_to_a_private_address_is_refused_without_any_request(monkeypatch):
+    for host, addrs in (("news.example", ["192.168.1.1"]), ("news.example", ["127.0.0.1"]), ("news.example", [])):
+        res, seen = public_fetch(lambda req: httpx.Response(200, content=b"secret"), {host: addrs}, monkeypatch)
+        assert res.status == "refused: not a public address" and res.body is None and seen == []
+
+
+def test_a_redirect_into_the_private_network_is_refused_at_that_hop(monkeypatch):
+    """The review's repro: a public-looking link that redirects to loopback."""
+    def handler(req):
+        if req.url.host == "news.example":
+            return httpx.Response(302, headers={"location": "http://router.internal/admin/secret"})
+        return httpx.Response(200, content=b"router admin page")
+
+    res, seen = public_fetch(handler, {"news.example": ["93.184.216.34"], "router.internal": ["192.168.1.1"]}, monkeypatch)
+    assert res.status == "refused: not a public address" and res.body is None
+    assert seen == ["https://news.example/article"]            # the private hop was never requested
+
+
+def test_public_redirects_are_followed_and_loops_end(monkeypatch):
+    def handler(req):
+        if req.url.path == "/article":
+            return httpx.Response(301, headers={"location": "/final"})
+        return httpx.Response(200, content=b"the article")
+
+    res, seen = public_fetch(handler, {"news.example": ["93.184.216.34"]}, monkeypatch)
+    assert (res.status, res.body) == ("ok", b"the article") and len(seen) == 2
+    res, seen = public_fetch(lambda req: httpx.Response(302, headers={"location": "/article"}),
+                             {"news.example": ["93.184.216.34"]}, monkeypatch)
+    assert res.status == "too many redirects" and len(seen) == tuning.FETCH_MAX_REDIRECTS + 1
+
+
+def test_a_non_web_redirect_target_is_refused(monkeypatch):
+    res, _ = public_fetch(lambda req: httpx.Response(302, headers={"location": "file:///etc/passwd"}),
+                          {"news.example": ["93.184.216.34"]}, monkeypatch)
+    assert res.status == "refused: not a public address"

@@ -57,11 +57,14 @@ async def resolve(conn: sqlite3.Connection, fetcher: Fetcher, now: datetime,
     done = 0
     for r in rows:
         res = await fetcher.get(wiki_url(r["name"]))
-        if res.body is None:
+        refused = res.status.startswith("HTTP 4") and res.status != "HTTP 429"
+        if res.body is None and not refused:
+            # Rate limit, server error or network trouble: stop and hold off. (A request
+            # Wikipedia rejects outright is recorded as a miss, so it cannot block the rest.)
             conn.execute("INSERT INTO kv (key, value) VALUES ('wiki_hold_until', ?) ON CONFLICT (key) "
                          "DO UPDATE SET value = excluded.value", (iso(now + timedelta(minutes=15)),))
             break
-        hit = parse_wiki(res.body)
+        hit = parse_wiki(res.body) if res.body is not None else None
         conn.execute("UPDATE concepts SET wiki_title = ?, wiki_extract = ?, wiki_url = ?, "
                      "checked_at = ? WHERE key = ?", (*(hit or (None, None, None)), iso(now), r["key"]))
         done += 1

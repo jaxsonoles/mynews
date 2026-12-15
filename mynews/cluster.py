@@ -67,9 +67,13 @@ class ActiveStories:
             sources: str | set[str] = "") -> None:
         vec_sum = np.asarray(vec_sum, dtype=np.float32)
         n = len(self.ids)
-        if n == self._m.shape[0] or self._m.shape[1] != len(vec_sum):
+        if n and self._m.shape[1] != len(vec_sum):
+            # Mixing vectors from two embedding models would compare nonsense.
+            raise ValueError(f"vector of dimension {len(vec_sum)} in an index of {self._m.shape[1]}")
+        if n == self._m.shape[0]:
             grown = np.zeros((max(64, 2 * n), len(vec_sum)), dtype=np.float32)
-            grown[:n] = self._m[:n] if self._m.shape[1] == len(vec_sum) else 0
+            if n:
+                grown[:n] = self._m[:n]
             self._m = grown
         self._m[n] = vec_sum
         self._row[story_id] = n

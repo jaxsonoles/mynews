@@ -68,19 +68,16 @@ def _opened(conn: sqlite3.Connection) -> set[int]:
 def _feedback(conn: sqlite3.Connection):
     """Every story the reader has reacted to, however old, oldest reaction first.
 
-    The ids come from three small indexed lookups, not from a scan of every story.
+    The ids come from three small indexed lookups inside the query (not bound one by
+    one: SQLite caps bound parameters at 32,766, and passing that would stop ranking).
     """
-    ids = {r[0] for r in conn.execute("SELECT id FROM stories WHERE vote != 0 OR dismissed = 1")}
-    ids |= {r[0] for r in conn.execute("SELECT story_id FROM saved")}
-    ids |= _opened(conn)
-    if not ids:
-        return [], np.zeros((0, tuning.EMBED_DIM))
-    marks = ",".join("?" * len(ids))
     return _with_vecs(conn.execute(
         f"SELECT s.id, {_FEEDBACK_COLS}, {_VEC_COLS}, coalesce((SELECT max(ts) FROM events "
-        f"WHERE story_id = s.id AND kind IN ('up', 'down', 'save', 'dismiss', 'open', 'read')), "
-        f"s.first_seen_at) AS reacted_at FROM stories s WHERE s.id IN ({marks}) "
-        f"AND s.merged_into IS NULL ORDER BY reacted_at, s.id", sorted(ids)).fetchall())
+        f"WHERE story_id = s.id AND (kind IN ('up', 'down', 'save', 'dismiss') OR {ENGAGED})), "
+        f"s.first_seen_at) AS reacted_at FROM stories s WHERE s.merged_into IS NULL AND s.id IN ("
+        f"SELECT id FROM stories WHERE vote != 0 OR dismissed = 1 UNION SELECT story_id FROM saved "
+        f"UNION SELECT story_id FROM events WHERE story_id IS NOT NULL AND {ENGAGED}) "
+        f"ORDER BY reacted_at, s.id").fetchall())
 
 
 def _item_signals(conn: sqlite3.Connection, now: datetime):
@@ -142,8 +139,11 @@ def learn(vecs: np.ndarray, y: np.ndarray, w: np.ndarray, background: np.ndarray
              "auc_on": 0}
     if pos + neg < tuning.CLASSIFIER_MIN_LABELS or pos < 5 or neg < 5:
         return None, stats
+    # Keyed on the feedback only. The background sample is whatever was recent when the
+    # model was last fitted; refitting every time a new story arrives would cost a fit a
+    # minute for no real change, so within a day the model moves only when feedback does.
     key = (vecs.tobytes(), y.tobytes(), w.tobytes(), seed)
-    if _cache.get("key") == key:  # nothing new to learn from since the last pass
+    if _cache.get("key") == key:
         return _cache["model"], _cache["stats"]
     rng = random.Random(seed)
     bg = background[rng.sample(range(len(background)), min(200, len(background)))] \
@@ -151,7 +151,11 @@ def learn(vecs: np.ndarray, y: np.ndarray, w: np.ndarray, background: np.ndarray
     model = _fit(vecs, y, w, bg)
     cut = (2 * len(y)) // 3
     held = slice(cut, len(y))
-    if (len(y) - cut >= 8 and len(set(y[:cut].tolist())) == 2 and len(set(y[held].tolist())) == 2):
+    newest = y[held]
+    # Reported only when it means something: at least eight held-out stories with at
+    # least two of each kind, and both kinds to learn from before them.
+    if (len(newest) >= 8 and min((newest > 0.5).sum(), (newest <= 0.5).sum()) >= 2
+            and len(set(y[:cut].tolist())) == 2):
         early = _fit(vecs[:cut], y[:cut], w[:cut], bg)
         stats["auc"] = round(rank.auc(rank.predict_logistic(early, vecs[held]), y[held]), 3)
         stats["auc_on"] = len(y) - cut
