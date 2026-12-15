@@ -51,14 +51,30 @@ class Fetcher:
         async with self._locks.setdefault(host, asyncio.Lock()):
             await asyncio.sleep(self._rng.uniform(*tuning.HOST_JITTER_SECONDS))
             try:
-                r = await self._client.get(url, headers=headers)
+                # httpx timeouts bound each read, not the request: a server dripping one
+                # byte a second would hold the whole polling cycle without this.
+                return await asyncio.wait_for(self._read(url, headers, etag, last_modified),
+                                              tuning.FETCH_DEADLINE_SECONDS)
+            except TimeoutError:
+                return FetchResult("timed out")
             except httpx.HTTPError as e:
                 return FetchResult(f"{type(e).__name__}: {e}"[:120])
-        if r.status_code == 304:
-            return FetchResult("not modified", etag=etag, last_modified=last_modified)
-        if r.status_code != 200:
-            return FetchResult(f"HTTP {r.status_code}")
-        return FetchResult("ok", r.content, r.headers.get("etag"), r.headers.get("last-modified"))
+
+    async def _read(self, url: str, headers: dict, etag: str | None,
+                    last_modified: str | None) -> FetchResult:
+        async with self._client.stream("GET", url, headers=headers) as r:
+            if r.status_code == 304:
+                return FetchResult("not modified", etag=etag, last_modified=last_modified)
+            if r.status_code != 200:
+                return FetchResult(f"HTTP {r.status_code}")
+            chunks, size = [], 0
+            async for chunk in r.aiter_bytes():
+                size += len(chunk)
+                if size > tuning.FETCH_MAX_BYTES:
+                    return FetchResult("too large")
+                chunks.append(chunk)
+            return FetchResult("ok", b"".join(chunks), r.headers.get("etag"),
+                               r.headers.get("last-modified"))
 
     async def page_title(self, url: str) -> str:
         """Best-effort title of a page, for sources that only list URLs."""

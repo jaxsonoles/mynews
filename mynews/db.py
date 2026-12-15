@@ -1,5 +1,6 @@
 """SQLite connection and schema. MIGRATIONS is append-only: never edit a shipped entry."""
 import sqlite3
+import time
 from pathlib import Path
 
 MIGRATIONS = [
@@ -89,7 +90,96 @@ MIGRATIONS = [
     );
     CREATE INDEX events_story ON events (story_id, kind);
     """,
+    # 2 — phase 2: model queue and ledger, profile, ranking, triage, explainers
+    """
+    CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+    CREATE TABLE llm_jobs (
+        id            INTEGER PRIMARY KEY,
+        kind          TEXT NOT NULL,
+        payload       TEXT NOT NULL,
+        model         TEXT NOT NULL,
+        priority      INTEGER NOT NULL,
+        status        TEXT NOT NULL,
+        dedupe        TEXT,
+        created_at    TEXT NOT NULL,
+        started_at    TEXT,
+        finished_at   TEXT,
+        called        INTEGER NOT NULL DEFAULT 0,
+        input_tokens  INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        duration_ms   INTEGER NOT NULL DEFAULT 0,
+        error         TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX llm_jobs_queue ON llm_jobs (status, priority, id);
+    CREATE INDEX llm_jobs_ledger ON llm_jobs (model, started_at);
+
+    CREATE TABLE profile_entries (
+        id         INTEGER PRIMARY KEY,
+        kind       TEXT NOT NULL,
+        text       TEXT NOT NULL,
+        weight     REAL NOT NULL DEFAULT 1.0,
+        origin     TEXT NOT NULL DEFAULT 'user',
+        status     TEXT NOT NULL DEFAULT 'active',
+        note       TEXT NOT NULL DEFAULT '',
+        vec        BLOB,
+        created_at TEXT NOT NULL
+    );
+
+    ALTER TABLE stories ADD COLUMN relevance REAL;
+    ALTER TABLE stories ADD COLUMN impact REAL;
+    ALTER TABLE stories ADD COLUMN top_score REAL;
+    ALTER TABLE stories ADD COLUMN match_entry INTEGER;
+    ALTER TABLE stories ADD COLUMN muted INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE stories ADD COLUMN vote INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE stories ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE stories ADD COLUMN triaged_at TEXT;
+    ALTER TABLE stories ADD COLUMN significance INTEGER;
+    ALTER TABLE stories ADD COLUMN brief TEXT;
+    ALTER TABLE stories ADD COLUMN why TEXT;
+    ALTER TABLE stories ADD COLUMN signals TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE stories ADD COLUMN concepts TEXT NOT NULL DEFAULT '[]';
+    CREATE INDEX stories_top ON stories (top_score DESC);
+
+    ALTER TABLE stories ADD COLUMN merged_into INTEGER;
+    ALTER TABLE stories ADD COLUMN mute_checked INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE merge_candidates (
+        id         INTEGER PRIMARY KEY,
+        story_id   INTEGER NOT NULL,
+        other_id   INTEGER NOT NULL,
+        score      REAL NOT NULL,
+        status     TEXT NOT NULL DEFAULT 'pending',
+        created_at TEXT NOT NULL,
+        UNIQUE (story_id, other_id)
+    );
+    CREATE INDEX merge_pending ON merge_candidates (status, id);
+
+    CREATE TABLE concepts (
+        key          TEXT PRIMARY KEY,
+        name         TEXT NOT NULL,
+        wiki_title   TEXT,
+        wiki_extract TEXT,
+        wiki_url     TEXT,
+        checked_at   TEXT
+    );
+    """,
 ]
+
+
+def _patiently(conn: sqlite3.Connection, sql: str, tries: int = 100) -> None:
+    """Run a statement that SQLite may refuse outright with "database is locked".
+
+    Switching to WAL and taking the write lock up front can fail immediately,
+    without waiting for the busy timeout, when another process is doing the same.
+    """
+    for attempt in range(tries):
+        try:
+            conn.execute(sql)
+            return
+        except sqlite3.OperationalError as e:
+            if "locked" not in str(e) or attempt == tries - 1:
+                raise
+            time.sleep(0.05)
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
@@ -97,16 +187,38 @@ def connect(path: Path | str) -> sqlite3.Connection:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    _patiently(conn, "PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
 
+def _statements(script: str):
+    """Split a migration into single statements (triggers contain semicolons)."""
+    buf = ""
+    for line in script.splitlines(keepends=True):
+        buf += line
+        if sqlite3.complete_statement(buf):
+            yield buf.strip()
+            buf = ""
+
+
 def migrate(conn: sqlite3.Connection) -> None:
-    version = conn.execute("PRAGMA user_version").fetchone()[0]
-    for i, sql in enumerate(MIGRATIONS[version:], start=version + 1):
-        conn.executescript(f"BEGIN;\n{sql}\nPRAGMA user_version={i};\nCOMMIT;")
+    """Apply pending migrations. Safe when the API and the worker start together: the
+    version is read again under the write lock, so each migration runs exactly once."""
+    if conn.execute("PRAGMA user_version").fetchone()[0] >= len(MIGRATIONS):
+        return
+    _patiently(conn, "BEGIN IMMEDIATE")
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        for i, script in enumerate(MIGRATIONS[version:], start=version + 1):
+            for statement in _statements(script):
+                conn.execute(statement)
+            conn.execute(f"PRAGMA user_version={i}")
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def open_db(path: Path | str) -> sqlite3.Connection:

@@ -1,4 +1,4 @@
-import type { Lane } from "./api"
+import type { Lane, Slot } from "./api"
 
 export const LANES: { id: Lane; label: string }[] = [
   { id: "ai", label: "AI" },
@@ -11,6 +11,30 @@ export const LANES: { id: Lane; label: string }[] = [
 ]
 
 export const laneLabel = (lane: Lane) => LANES.find((l) => l.id === lane)?.label ?? lane
+
+export const SLOT_LABEL: Record<Slot, string | null> = {
+  "for-you": null,
+  adjacent: "Near your interests",
+  outside: "Outside your interests",
+  wildcard: "Wildcard",
+}
+
+export const SIGNAL_LABEL: Record<string, string> = {
+  new_capability: "New capability",
+  cost_collapse: "Cost collapse",
+  regulation_deadline: "New rule or deadline",
+  new_dataset_api: "New data or API",
+  pain_point: "Pain point",
+  behaviour_shift: "Behaviour shift",
+  platform_opening: "Platform opening",
+  incumbent_failure: "Incumbent failure",
+  funding_heat: "Funding heat",
+  underserved_group: "Underserved group",
+  crisis_need: "Crisis need",
+  research_gap: "Research without a tool",
+  security_failure: "Security failure",
+  second_order: "Second-order effect",
+}
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 86400],
@@ -27,3 +51,5 @@ export function timeAgo(iso: string | null, now = Date.now()): string {
   }
   return "now"
 }
+
+export const percent = (x: number | null) => (x == null ? 0 : Math.round(x * 100))

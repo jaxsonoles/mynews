@@ -3,17 +3,32 @@
 The clustering numbers are specific to the embedding model: change EMBED_MODEL and
 they must be recalibrated with spikes/calibrate_cluster.py.
 """
+import math
 
 EMBED_MODEL = "ibm-granite/granite-embedding-small-english-r2"
 EMBED_DIM = 384
 
-# Story clustering: average linkage. Calibrated 2026-12-15 with
-# spikes/calibrate_cluster.py on 386 Kagi News headlines (62 events, one day):
-# 0.87 gave pairwise precision 0.98 and recall 0.65. Centroid linkage needed 0.91
-# for the same precision and lost a quarter of the recall. See docs/PLAN.md §12b.
-CLUSTER_JOIN = 0.87
+# Story clustering: average linkage with a Gaussian time kernel.
+# Calibrated 2026-12-15 with spikes/calibrate_cluster.py on 967 real headlines and
+# 791 model-labelled pairs (tests/fixtures/headlines.*); docs/PLAN.md §12c has the
+# table. Headline embeddings cannot give precision and recall at once, so merging
+# is split in two:
+#   score >= CLUSTER_JOIN            join now (measured pair precision 0.95)
+#   CLUSTER_REVIEW <= score < JOIN   stay separate, and ask the model whether to merge
+CLUSTER_JOIN = 0.91
+# One outlet rarely writes two separate articles about the same event, so joining a
+# story that already has an item from the same source needs a higher score.
+CLUSTER_SAME_SOURCE_JOIN = 0.93
+CLUSTER_REVIEW = 0.86
 CLUSTER_SIGMA_HOURS = 72.0   # width of the Gaussian time kernel
-CLUSTER_ACTIVE_HOURS = 96.0  # stories older than this are not join candidates
+# Past this gap even an identical headline cannot reach CLUSTER_REVIEW, so older
+# stories are not loaded as candidates at all. Derived, not tuned.
+CLUSTER_ACTIVE_HOURS = CLUSTER_SIGMA_HOURS * (-2.0 * math.log(CLUSTER_REVIEW)) ** 0.5
+MERGE_BATCH = 40             # pairs per model call
+MERGE_MIN_PENDING = 8        # ...or anything older than MERGE_MAX_WAIT_MINUTES
+MERGE_MAX_WAIT_MINUTES = 45
+MERGE_MIN_GAP_MINUTES = 15
+MERGE_DAILY_CAP = 16
 
 # Exact-match windows.
 URL_MATCH_DAYS = 14        # same canonical URL joins the same story within this
@@ -23,9 +38,57 @@ TITLE_KEY_MIN_TOKENS = 4   # shorter titles ("Update") are too generic to match 
 MAX_ITEM_AGE_DAYS = 7      # feeds that publish their whole archive are cut here
 SUMMARY_MAX_CHARS = 1000
 RESOLVE_TITLES_PER_RUN = 5
+MAX_NEW_ITEMS_PER_RUN = 150   # per source per poll; the rest arrive on later polls
 
 # Fetching.
 FETCH_CONCURRENCY = 6
 HOST_JITTER_SECONDS = (0.3, 1.5)
+FETCH_DEADLINE_SECONDS = 45.0  # whole request, including a slow body
+FETCH_MAX_BYTES = 8_000_000
 BACKOFF_CAP_MINUTES = 24 * 60
 WORKER_TICK_SECONDS = 30
+
+# Model budget. These calls share the owner's interactive Claude limits, so the
+# caps are deliberately low; raise them only from the ledger in `llm_jobs`.
+LLM_FAST = "haiku"
+LLM_STRONG = "sonnet"
+LLM_DAILY_CAP = {LLM_FAST: 80, LLM_STRONG: 5}
+LLM_PAUSE_HOURS_LIMIT = 3.0   # after a usage-limit message
+LLM_PAUSE_HOURS_AUTH = 12.0   # after a login problem: needs a human
+
+# Ranking. Starting values from docs/PLAN.md §6; none are calibrated yet.
+RANK_WINDOW_HOURS = 72.0          # stories scored for Top
+IMPACT_WEIGHTS = {"coverage": 0.35, "velocity": 0.20, "social": 0.20, "significance": 0.25}
+IMPACT_COVERAGE_FULL = 8          # outlets at which coverage saturates
+IMPACT_SOCIAL_FULL = 1000         # points at which social saturates
+IMPACT_VELOCITY_FULL = 5          # items in the last 6 hours at which velocity saturates
+IMPACT_OVERRIDE = 0.9             # this much impact shows a story even if muted
+TOP_RELEVANCE_EXP = 0.6
+TOP_IMPACT_EXP = 0.4
+HALF_LIFE_HOURS = {"world": 16.0, "ai": 30.0, "labs": 30.0, "analysis": 30.0, "code": 30.0,
+                   "ideas": 48.0, "papers": 96.0}
+MUTE_Z = 2.0                      # a mute line must match this many std devs above its mean
+                                  # to make a story a *suspect*; only the model hides it
+MUTE_CHECK_BATCH = 80
+MUTE_CHECK_MIN_PENDING = 10
+MUTE_CHECK_MAX_WAIT_MINUTES = 60
+MUTE_CHECK_MIN_GAP_MINUTES = 30
+MUTE_CHECK_DAILY_CAP = 6
+ANTI_PENALTY = 0.5
+TOP_SLOTS = 20
+TOP_WORLD_SHARE = 0.4             # of the exploit slots; the rest go to AI and tech lanes
+TOP_EXPLORE = {"adjacent": 3, "outside": 2, "wildcard": 1}
+TOP_PER_LANE_CAP = 6
+MMR_LAMBDA = 0.7
+ADJACENT_BAND = (0.40, 0.70)      # relevance percentile
+OUTSIDE_BELOW = 0.40
+CLASSIFIER_MIN_LABELS = 20        # with at least 5 of each class
+CLASSIFIER_BLEND = 0.5
+CLASSIFIER_L2 = 1.0
+
+# Triage and explainers.
+TRIAGE_BATCH = 20
+TRIAGE_MIN_GAP_MINUTES = 20
+TRIAGE_DAILY_CAP = 50
+TRIAGE_WINDOW_HOURS = 36
+CONCEPTS_PER_TICK = 4

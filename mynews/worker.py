@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from . import tuning
+from . import brain, explain, merge, profile, ranker, triage, tuning
 from .config import Config
 from .db import open_db
 from .embed import Embedder, FastEmbedder
@@ -56,10 +56,15 @@ def record(conn: sqlite3.Connection, src: Source, res: FetchResult, status: str,
 
 
 async def resolve_titles(conn: sqlite3.Connection, fetcher: Fetcher, src: Source,
-                         items: list[RawItem], now: datetime) -> list[RawItem]:
-    """Fetch real titles for new URL-only items; keep at most a few per run."""
+                         items: list[RawItem], now: datetime) -> tuple[list[RawItem], bool]:
+    """Fetch real titles for new URL-only items, a few per run.
+
+    Returns (items to ingest, deferred). `deferred` means some new pages were left
+    for a later run, so the caller must not store this response's validators: a 304
+    next time would hide them for good.
+    """
     oldest = now - timedelta(days=tuning.MAX_ITEM_AGE_DAYS)
-    out, budget = [], tuning.RESOLVE_TITLES_PER_RUN
+    out, budget, deferred = [], tuning.RESOLVE_TITLES_PER_RUN, False
     for it in items:
         if not it.extra.get("resolve_title"):
             out.append(it)
@@ -67,14 +72,15 @@ async def resolve_titles(conn: sqlite3.Connection, fetcher: Fetcher, src: Source
         if is_known(conn, src.id, it.ext_id) or (it.published_at and it.published_at < oldest):
             continue
         if budget == 0:
-            continue  # picked up on a later run
+            deferred = True
+            continue
         budget -= 1
         title = await fetcher.page_title(it.url)
         if title:
             it.title = title
         it.extra.pop("resolve_title", None)
         out.append(it)
-    return out
+    return out, deferred
 
 
 async def run_once(conn: sqlite3.Connection, sources: list[Source], fetcher: Fetcher,
@@ -102,7 +108,9 @@ async def run_once(conn: sqlite3.Connection, sources: list[Source], fetcher: Fet
         status = res.status
         if res.body is not None:
             try:
-                items = await resolve_titles(conn, fetcher, src, parse(src, res.body), now)
+                items, deferred = await resolve_titles(conn, fetcher, src, parse(src, res.body), now)
+                if deferred:
+                    res.etag = res.last_modified = None
                 out = ingest(conn, src, items, now, embedder, active)
                 if out.new_items:
                     log.info("%s: %d new items, %d new stories", src.id, out.new_items,
@@ -111,6 +119,9 @@ async def run_once(conn: sqlite3.Connection, sources: list[Source], fetcher: Fet
                 status = f"parse error: {e}"[:120]
             except Exception as e:
                 conn.rollback()
+                # The index may now hold stories the rollback removed; SQLite will hand
+                # their ids to the next new story. Rebuild it from what is really stored.
+                active = load_active(conn, now)
                 log.exception("%s: ingest failed", src.id)
                 status = f"ingest error: {type(e).__name__}"
         record(conn, src, res, status, now)
@@ -118,10 +129,43 @@ async def run_once(conn: sqlite3.Connection, sources: list[Source], fetcher: Fet
     return statuses
 
 
+HANDLERS: dict[str, brain.Handler] = {"triage": triage.Triage(), "merge": merge.Judge(),
+                                       "mute_check": triage.MuteCheck()}
+
+
+async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedder,
+                   now: datetime | None = None, caller: brain.Caller = brain.call) -> None:
+    """Everything after polling: score stories, resolve explainers, and spend at most one
+    model call. Each step is independent; a failure in one must not skip the rest."""
+    now = now or utcnow()
+    steps = [
+        ("profile", lambda: profile.embed_pending(conn, embedder)),
+        ("rank", lambda: ranker.tick(conn, now)),
+        ("explain", lambda: explain.resolve(conn, fetcher, now)),
+        ("plan triage", lambda: triage.plan(conn, now)),
+        ("plan merges", lambda: merge.plan(conn, now)),
+        ("plan mute checks", lambda: triage.plan_mute_check(conn, now)),
+        # The CLI call blocks for seconds; keep it off the event loop.
+        ("model", lambda: asyncio.to_thread(brain.run_next, conn, HANDLERS, now, caller)),
+    ]
+    for name, step in steps:
+        try:
+            result = step()
+            if asyncio.iscoroutine(result):
+                result = await result
+            if name == "model" and result:
+                log.info("model job: %s", result)
+        except Exception:
+            conn.rollback()
+            log.exception("%s step failed", name)
+
+
 async def run_forever(cfg: Config) -> None:
     conn = open_db(cfg.db_path)
     sources = load_sources(cfg.sources_path)
     sync_sources(conn, sources)
+    if profile.seed(conn, cfg.profile_seed, utcnow()):
+        log.info("profile seeded from %s", cfg.profile_seed)
     embedder = FastEmbedder(cfg.model_cache)
     async with httpx.AsyncClient(headers={"User-Agent": cfg.user_agent}, timeout=25,
                                  follow_redirects=True) as client:
@@ -135,4 +179,5 @@ async def run_forever(cfg: Config) -> None:
                     log.warning("failed sources: %s", bad)
             except Exception:
                 log.exception("cycle failed")
+            await maintain(conn, fetcher, embedder)
             await asyncio.sleep(tuning.WORKER_TICK_SECONDS)

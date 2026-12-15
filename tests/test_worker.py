@@ -2,6 +2,7 @@
 import asyncio
 from datetime import timedelta
 
+from mynews import tuning
 from mynews.fetch import FetchResult
 from mynews.sources import Source
 from mynews.timeutil import iso, parse
@@ -104,3 +105,61 @@ def test_url_only_items_get_a_real_title_once():
     cycle(conn, [src], fetcher)
     cycle(conn, [src], fetcher, NOW + timedelta(minutes=30))
     assert [r[0] for r in conn.execute("SELECT title FROM items")] == ["Resolved title for the page"]
+
+
+def test_pages_left_for_later_are_not_hidden_behind_a_304():
+    """More new pages than the per-run title budget: the rest must arrive on later runs,
+    even from a server that answers 304 to a matching validator."""
+    conn = memory_db()
+    src = Source(id="map", lane="labs", kind="sitemap", url="https://a.example/sitemap.xml", every=30,
+                 cluster="exact")
+    sync_sources(conn, [src])
+    pages = tuning.RESOLVE_TITLES_PER_RUN + 3
+    body = b"<urlset>" + b"".join(
+        b"<url><loc>https://a.example/news/post-%d</loc><lastmod>2026-12-15</lastmod></url>" % i
+        for i in range(pages)) + b"</urlset>"
+
+    class Honest(FakeFetcher):
+        async def get(self, url, etag=None, last_modified=None):
+            self.calls.append((url, etag))
+            return FetchResult("not modified", etag=etag) if etag == "v1" else FetchResult("ok", body, etag="v1")
+
+        async def page_title(self, url):
+            return f"A real title for {url.rsplit('-', 1)[-1]} today"
+
+    fetcher = Honest({})
+    cycle(conn, [src], fetcher)
+    assert conn.execute("SELECT count(*) FROM items").fetchone()[0] == tuning.RESOLVE_TITLES_PER_RUN
+    cycle(conn, [src], fetcher, NOW + timedelta(minutes=30))
+    assert conn.execute("SELECT count(*) FROM items").fetchone()[0] == pages
+    cycle(conn, [src], fetcher, NOW + timedelta(minutes=60))
+    assert [etag for _, etag in fetcher.calls] == [None, None, "v1"]
+
+
+def test_a_failed_ingest_cannot_attach_later_items_to_the_wrong_story():
+    """The review's repro: a rolled-back story's id is reused by an unrelated story."""
+    conn = memory_db()
+    a, b, c = source("a"), source("b"), source("c")
+    sync_sources(conn, [a, b, c])
+
+    class FailsOnce(FakeEmbedder):
+        calls = 0
+
+        def embed(self, texts):
+            FailsOnce.calls += 1
+            out = super().embed(texts)
+            return out[:-1] if FailsOnce.calls == 1 else out  # first batch loses a vector
+
+    two = (b"""<?xml version="1.0"?><rss version="2.0"><channel>
+<item><title>Senate passes the farm bill after long debate</title><link>https://a.example/1</link><guid>1</guid></item>
+<item><title>Completely different second headline here</title><link>https://a.example/2</link><guid>2</guid></item>
+</channel></rss>""")
+    fetcher = FakeFetcher({
+        a.url: FetchResult("ok", two),
+        b.url: FetchResult("ok", feed("Volcano erupts in Iceland overnight again", "b.example")),
+        c.url: FetchResult("ok", feed("Senate passes the farm bill after long debate today", "c.example")),
+    })
+    statuses = asyncio.run(run_once(conn, [a, b, c], fetcher, FailsOnce(), NOW))
+    assert statuses["a"].startswith("ingest error")
+    rows = {r["title"]: r["story_id"] for r in conn.execute("SELECT title, story_id FROM items")}
+    assert len(rows) == 2 and len(set(rows.values())) == 2  # farm bill is not in the volcano story

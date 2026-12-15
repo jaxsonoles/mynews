@@ -54,7 +54,8 @@ def main() -> int:
         import uvicorn
 
         from .api import create_app
-        uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_level="warning")
+        uvicorn.run(create_app(cfg), host=cfg.host, port=cfg.port, log_level="warning",
+                    timeout_graceful_shutdown=3)
         return 0
     if cmd == "worker":
         from .worker import run_forever

@@ -1,0 +1,5633 @@
+{
+"model": "ibm-granite/granite-embedding-small-english-r2",
+"items": [
+{
+"title": "DeepSeek-v4.1-Flash-1214",
+"source": "hn-top",
+"published": "2026-12-14T12:40:17Z"
+},
+{
+"title": "Skydive",
+"source": "hn-top",
+"published": "2026-12-14T19:02:44Z"
+},
+{
+"title": "Permission received from Arm to keep running this site",
+"source": "hn-top",
+"published": "2026-12-14T18:28:49Z"
+},
+{
+"title": "HashiCorp HCP Terraform is still down after the weekend",
+"source": "hn-top",
+"published": "2026-12-14T12:58:59Z"
+},
+{
+"title": "Gemini Agent",
+"source": "hn-top",
+"published": "2026-12-14T17:12:31Z"
+},
+{
+"title": "GPT-6.3 Astra is a beast at video creation and 3D modeling",
+"source": "hn-top",
+"published": "2026-12-15T00:41:50Z"
+},
+{
+"title": "No home",
+"source": "hn-top",
+"published": "2026-12-14T18:15:13Z"
+},
+{
+"title": "Technical Review at Oxide",
+"source": "hn-top",
+"published": "2026-12-14T19:25:33Z"
+},
+{
+"title": "I cut GTA Online loading times by 70% (2021)",
+"source": "hn-top",
+"published": "2026-12-14T18:00:33Z"
+},
+{
+"title": "MacBooks can feel what you type: read keystrokes from the built-in motion sensor",
+"source": "hn-top",
+"published": "2026-12-14T20:43:21Z"
+},
+{
+"title": "Service Degradation on Microsoft 365",
+"source": "hn-top",
+"published": "2026-12-14T15:21:29Z"
+},
+{
+"title": "I got hacked and now treat local security with more care",
+"source": "hn-top",
+"published": "2026-12-14T19:14:50Z"
+},
+{
+"title": "US cybersecurity firm Kryptos Logic provided code which powered Predator spyware",
+"source": "hn-top",
+"published": "2026-12-14T17:30:31Z"
+},
+{
+"title": "GPUI Kit 1.0",
+"source": "hn-top",
+"published": "2026-12-14T14:04:36Z"
+},
+{
+"title": "Unauthorized access to the information system of France's Ministry of Finance",
+"source": "hn-top",
+"published": "2026-12-14T21:12:33Z"
+},
+{
+"title": "Simulating iOS and Android",
+"source": "hn-top",
+"published": "2026-12-14T18:45:56Z"
+},
+{
+"title": "Show HN: Grad \u2013 open-source post-training stack for developers",
+"source": "hn-top",
+"published": "2026-12-14T17:25:06Z"
+},
+{
+"title": "NIH director says \"Havana syndrome\" research was manipulated, unethical",
+"source": "hn-top",
+"published": "2026-12-14T16:41:25Z"
+},
+{
+"title": "Wait till AI turns its attention to papers in the humanities and social sciences",
+"source": "hn-top",
+"published": "2026-12-14T18:25:33Z"
+},
+{
+"title": "How to get P-384 certificates from Let's Encrypt",
+"source": "hn-top",
+"published": "2026-12-11T15:14:40Z"
+},
+{
+"title": "LLM Memory Calculator",
+"source": "hn-top",
+"published": "2026-12-14T16:01:18Z"
+},
+{
+"title": "Verification of the Alp\u00f6ge\u2013Anonymous\u2013Claude Lean Proofs",
+"source": "hn-top",
+"published": "2026-12-15T00:05:28Z"
+},
+{
+"title": "Kill Your Darlings: Your Network Edge Needs to Go",
+"source": "hn-top",
+"published": "2026-12-15T01:44:10Z"
+},
+{
+"title": "Launch HN: AgentJam (YC W25) \u2013 Allow your agent to speak to any agent on the web",
+"source": "hn-top",
+"published": "2026-12-14T15:50:47Z"
+},
+{
+"title": "Haiku Activity and Contract Report, November 2026",
+"source": "hn-top",
+"published": "2026-12-15T01:41:33Z"
+},
+{
+"title": "Qualcomm builds its next flagship phone chip like a laptop processor",
+"source": "hn-top",
+"published": "2026-12-13T04:18:08Z"
+},
+{
+"title": "Brazil's Nubank will provide an MCP server for AI agents",
+"source": "hn-top",
+"published": "2026-12-15T01:24:02Z"
+},
+{
+"title": "Go talks catalog: Explore Go conference talks",
+"source": "hn-top",
+"published": "2026-12-12T17:18:07Z"
+},
+{
+"title": "Programmable Flow Protection: Filtering custom UDP traffic with verified C",
+"source": "hn-top",
+"published": "2026-12-15T04:34:04Z"
+},
+{
+"title": "Higher-order truths about chmess (2006)",
+"source": "hn-top",
+"published": "2026-12-12T13:46:50Z"
+},
+{
+"title": "Go Contributions in the LLM Era",
+"source": "lobsters",
+"published": "2026-12-15T02:56:49Z"
+},
+{
+"title": "Let's Code Like It's 1995",
+"source": "lobsters",
+"published": "2026-12-14T13:15:01Z"
+},
+{
+"title": "The Apparent End Of The Road For Oracle VirtualBox",
+"source": "lobsters",
+"published": "2026-12-15T04:13:52Z"
+},
+{
+"title": "Cube-root attacks",
+"source": "lobsters",
+"published": "2026-12-14T16:12:57Z"
+},
+{
+"title": "A Language For Nobody",
+"source": "lobsters",
+"published": "2026-12-14T06:21:04Z"
+},
+{
+"title": "What are you doing this week?",
+"source": "lobsters",
+"published": "2026-12-14T15:53:06Z"
+},
+{
+"title": "horb of the mivvel",
+"source": "lobsters",
+"published": "2026-12-14T09:48:46Z"
+},
+{
+"title": "I Spent the Weekend Cloning IRC to the Gemini Protocol",
+"source": "lobsters",
+"published": "2026-12-15T02:29:31Z"
+},
+{
+"title": "UTF-8 vs. ASCII validation in Rust",
+"source": "lobsters",
+"published": "2026-12-14T18:37:49Z"
+},
+{
+"title": "Canvas: A New Foundation for Graphics in Emacs (EmacsConf 2026)",
+"source": "lobsters",
+"published": "2026-12-14T19:51:49Z"
+},
+{
+"title": "RUSTSEC-2026-0675: ecdsa: P-521 prehash signing reuses the RFC 6979 nonce and discloses the private key",
+"source": "lobsters",
+"published": "2026-12-14T23:01:42Z"
+},
+{
+"title": "goboscript is a text-based programming language that compiles to Scratch",
+"source": "lobsters",
+"published": "2026-12-14T06:23:34Z"
+},
+{
+"title": "Open call: \u20ac10-\u20ac60 million programme for entrepreneurial tech and science leaders",
+"source": "lobsters",
+"published": "2026-12-15T05:47:22Z"
+},
+{
+"title": "apfmt: A Pretty Expressive Rust formatter",
+"source": "lobsters",
+"published": "2026-12-15T02:49:59Z"
+},
+{
+"title": "Website written in both server-side and client-side TorqueScript",
+"source": "lobsters",
+"published": "2026-12-15T04:00:32Z"
+},
+{
+"title": "The case of the linear key: allkeysgenerator",
+"source": "lobsters",
+"published": "2026-12-14T14:44:51Z"
+},
+{
+"title": "Podcast Recommendations?",
+"source": "lobsters",
+"published": "2026-12-14T18:00:50Z"
+},
+{
+"title": "Analyzing the Buildkite incident on Nov 11, 2026",
+"source": "lobsters",
+"published": "2026-12-14T08:23:27Z"
+},
+{
+"title": "Optimizing Top-K Per Group Queries in Apache DataFusion",
+"source": "lobsters",
+"published": "2026-12-14T12:57:52Z"
+},
+{
+"title": "And now we are Rust",
+"source": "lobsters",
+"published": "2026-12-13T08:37:00Z"
+},
+{
+"title": "Stop the STOP CSAM Act",
+"source": "lobsters",
+"published": "2026-12-13T05:20:19Z"
+},
+{
+"title": "Evolution Strategies at Scale: LLM Fine-Tuning Beyond Reinforcement Learning",
+"source": "lobsters-ai",
+"published": "2026-12-12T00:40:38Z"
+},
+{
+"title": "A Statement from Cryptography Researchers",
+"source": "lobsters-ai",
+"published": "2026-12-11T17:05:35Z"
+},
+{
+"title": "Un cri de c\u0153ur chiffr\u00e9: why restricting LLM usage for cryptography research is bad",
+"source": "lobsters-ai",
+"published": "2026-12-09T03:39:36Z"
+},
+{
+"title": "OpenAI taps Chinese ad agencies like BlueMedia, Meetsocial, and Tec-Do, which place ads for Chinese companies abroad, to boost revenue ahead of its 2027 IPO (Newley Purnell/Bloomberg)",
+"source": "techmeme",
+"published": "2026-12-15T07:30:02Z"
+},
+{
+"title": "OpenAI pledges to help Australia fight cyberattacks, offering its most advanced security models, and reviewing hackers' use of models from OpenAI and other labs (Gabrielle Ng/Bloomberg)",
+"source": "techmeme",
+"published": "2026-12-15T06:35:05Z"
+},
+{
+"title": "Sources: Nvidia tells Chinese customers it is halting shipments of L20, RTX Pro 5000, RTX Pro 5500, and RTX Pro 6000D, four chips compliant with US export rules (Reuters)",
+"source": "techmeme",
+"published": "2026-12-15T06:15:01Z"
+},
+{
+"title": "Oracle confirms Microsoft wound down a large cloud contract, saying it resold the GPU cluster to a customer within hours at a 12% premium to Microsoft's rate (Julie Bort/TechCrunch)",
+"source": "techmeme",
+"published": "2026-12-15T06:05:01Z"
+},
+{
+"title": "NYC-based NetBox Labs, which provides open-source software for managing data center networks, raised an $85M Series C led by Lead Edge Capital (Maria Deutscher/SiliconANGLE)",
+"source": "techmeme",
+"published": "2026-12-15T05:55:00Z"
+},
+{
+"title": "Sources: Nvidia signed a contract earlier this year that gave Amazon 364 days to pay for chip deliveries; Meta was given 90 days, both well above standard terms (Financial Times)",
+"source": "techmeme",
+"published": "2026-12-15T05:50:14Z"
+},
+{
+"title": "Software engineer Riley Walz reflects on enrolling an AI agent at an accredited online college and earning an associate degree \"without learning a single thing\" (Riley Walz/New York Times)",
+"source": "techmeme",
+"published": "2026-12-15T05:00:49Z"
+},
+{
+"title": "Researchers: hackers used a Microsoft .NET flaw to target 80+ federal, state, and municipal government agencies in recent days, including NASA, DOE, and USPTO (Maggie Miller/Politico)",
+"source": "techmeme",
+"published": "2026-12-15T02:45:01Z"
+},
+{
+"title": "A bipartisan coalition of 24 states, led by Ohio and New York, sues the CFTC, claiming its new prediction market rules unlawfully permit sports betting (Marshall Cohen/CNN)",
+"source": "techmeme",
+"published": "2026-12-15T01:15:00Z"
+},
+{
+"title": "Sources: as Trump pushed for Huang's return, DNI Clayton connected Nvidia's counsel to Vance's national security adviser, who said Huang was not a natsec threat (New York Times)",
+"source": "techmeme",
+"published": "2026-12-15T00:30:05Z"
+},
+{
+"title": "Sources: in a first, Anthropic agreed to subsidize financing for a data center, covering interest costs above an 8.6% yield on a $5.25B TeraWulf junk bond (Bloomberg)",
+"source": "techmeme",
+"published": "2026-12-14T23:50:14Z"
+},
+{
+"title": "Florida AG Uthmeier launches an investigation into Muse over allegations that it accesses info, like private messages, users had not intended to share with Meta (Wendy Davis/MediaPost)",
+"source": "techmeme",
+"published": "2026-12-14T23:01:12Z"
+},
+{
+"title": "Cloudflare, in its first agreement dedicating hardware to one customer, signs a seven-year, $8.6B+ deal with an unnamed US AI lab, including $7.9B for CPU infra (Elena Eisenstadt/Bloomberg)",
+"source": "techmeme",
+"published": "2026-12-14T23:01:12Z"
+},
+{
+"title": "Sources: Nscale explored a merger with data center partner Ionic to gain a backdoor public listing and tap Ionic's $561M cash, but the talks recently ended (Reuters)",
+"source": "techmeme",
+"published": "2026-12-14T22:30:01Z"
+},
+{
+"title": "Oracle reports Q2 revenue up 38% YoY to $22.1B and cloud revenue up 80% to $14.3B, both above est., and forecasts Q3 revenue above estimates (Jordan Novet/CNBC)",
+"source": "techmeme",
+"published": "2026-12-14T22:10:01Z"
+},
+{
+"title": "Programmatic Inference: Compiling Requests into Self-Verifying Programs",
+"source": "hf-blog",
+"published": "2026-12-14T21:49:44Z"
+},
+{
+"title": "Swarms, Solos, Messageboards, and Artifactory: When does it help to let a swarm talk?",
+"source": "hf-blog",
+"published": "2026-12-11T00:00:00Z"
+},
+{
+"title": "Petabyte-scale streaming copy from Amazon S3 to Hugging Face Buckets",
+"source": "hf-blog",
+"published": "2026-12-11T00:00:00Z"
+},
+{
+"title": "The Open Data Behind Nemotron Models",
+"source": "hf-blog",
+"published": "2026-12-10T19:15:09Z"
+},
+{
+"title": "Training the next Olmo with Google Cloud TPUs",
+"source": "hf-blog",
+"published": "2026-12-10T15:05:52Z"
+},
+{
+"title": "QVAC TranscribePsy2: More Accurate Multilingual Speech Recognition, from Phone to GPU",
+"source": "hf-blog",
+"published": "2026-12-10T09:18:08Z"
+},
+{
+"title": "Phonon TTS now speaks 15 languages",
+"source": "hf-blog",
+"published": "2026-12-10T00:00:00Z"
+},
+{
+"title": "Accelerating Color\u2019s beta development with open models",
+"source": "hf-blog",
+"published": "2026-12-10T00:00:00Z"
+},
+{
+"title": "Open, Standardized Reporting for the EU AI Office\u2019s Harmful Manipulation Evaluations",
+"source": "hf-blog",
+"published": "2026-12-10T00:00:00Z"
+},
+{
+"title": "What You Can Build in 24 Hours with Small Language Models on a Lenovo ThinkStation PGX (NVIDIA GB10)",
+"source": "hf-blog",
+"published": "2026-12-09T19:14:53Z"
+},
+{
+"title": "Can Your Agent's Memory Find the Answer? Introducing recall-eval",
+"source": "hf-blog",
+"published": "2026-12-09T00:00:00Z"
+},
+{
+"title": "OpenAI and NORAD bring more holiday magic to \u201cNORAD Tracks Santa\u201d",
+"source": "openai",
+"published": "2026-12-14T20:00:00Z"
+},
+{
+"title": "Preserving human understanding in the age of superintelligence",
+"source": "openai",
+"published": "2026-12-14T12:00:00Z"
+},
+{
+"title": "Is insurance the answer?",
+"source": "openai",
+"published": "2026-12-14T18:00:00Z"
+},
+{
+"title": "How teams across MIXI build software with Codex",
+"source": "openai",
+"published": "2026-12-14T00:00:00Z"
+},
+{
+"title": "At CodeRabbit, a designer turns ideas into software with Codex",
+"source": "openai",
+"published": "2026-12-14T00:00:00Z"
+},
+{
+"title": "Ollive AI keeps agents in check with the Decisions API and Codex",
+"source": "openai",
+"published": "2026-12-14T00:00:00Z"
+},
+{
+"title": "Introducing GPT\u20116.3 Astra",
+"source": "openai",
+"published": "2026-12-11T19:00:00Z"
+},
+{
+"title": "How Mozilla used GPT-6 Cyber to find 146 Firefox bugs",
+"source": "openai",
+"published": "2026-12-11T00:00:00Z"
+},
+{
+"title": "Investing in San Francisco",
+"source": "openai",
+"published": "2026-12-10T15:00:00Z"
+},
+{
+"title": "Honoring human rights defenders",
+"source": "openai",
+"published": "2026-12-10T14:00:00Z"
+},
+{
+"title": "Additional privacy information for Australian users",
+"source": "openai",
+"published": "2026-12-10T12:00:00Z"
+},
+{
+"title": "Reconstructing molecular structures with AI",
+"source": "openai",
+"published": "2026-12-10T08:00:00Z"
+},
+{
+"title": "OpenAI and Moonshot partner to introduce earlier interventions to help prevent violence-related harm",
+"source": "openai",
+"published": "2026-12-09T18:00:00Z"
+},
+{
+"title": "How Mazda and OpenAI are rethinking automotive design with Astra",
+"source": "openai",
+"published": "2026-12-09T16:00:00Z"
+},
+{
+"title": "How much water and electricity does AI use?",
+"source": "openai",
+"published": "2026-12-09T09:00:00Z"
+},
+{
+"title": "Scaling a coordinated response to critical vulnerabilities",
+"source": "openai",
+"published": "2026-12-08T18:00:00Z"
+},
+{
+"title": "Perplexity builds and secures AI search with Codex and Daybreak",
+"source": "openai",
+"published": "2026-12-08T08:00:00Z"
+},
+{
+"title": "Easing power grid congestion",
+"source": "deepmind",
+"published": "2026-12-11T14:59:34Z"
+},
+{
+"title": "Accurate, robust transcription for real-world audio",
+"source": "deepmind",
+"published": "2026-12-10T17:06:40Z"
+},
+{
+"title": "AlphaFold Kinome: Mapping the internal wiring of the cell",
+"source": "deepmind",
+"published": "2026-12-10T13:59:25Z"
+},
+{
+"title": "Nano Banana 3 brings precise creative control to your images",
+"source": "deepmind",
+"published": "2026-12-08T14:20:38Z"
+},
+{
+"title": "New updates to SynthID Detector",
+"source": "google-ai",
+"published": "2026-12-10T17:00:00Z"
+},
+{
+"title": "Playground is expanding to more countries and languages around the world.",
+"source": "google-ai",
+"published": "2026-12-10T17:00:00Z"
+},
+{
+"title": "Search Live adds new visual responses for your voice conversations.",
+"source": "google-ai",
+"published": "2026-12-10T17:00:00Z"
+},
+{
+"title": "Our work with the Farm Bureau to support U.S. farmers",
+"source": "google-ai",
+"published": "2026-12-10T16:00:00Z"
+},
+{
+"title": "Try your Google AI Ultra plan in eligible coding agents",
+"source": "google-ai",
+"published": "2026-12-09T22:30:00Z"
+},
+{
+"title": "We\u2019re co-designing an AI research assistant for policymakers.",
+"source": "google-ai",
+"published": "2026-12-09T17:00:00Z"
+},
+{
+"title": "Create and edit images in Search with Nano Banana 3, our best image model yet.",
+"source": "google-ai",
+"published": "2026-12-08T17:00:00Z"
+},
+{
+"title": "See what worked in 2026 before you plan 2027, with Ask Advisor in Google Analytics.",
+"source": "google-ai",
+"published": "2026-12-08T17:00:00Z"
+},
+{
+"title": "10 years: From a landmark paper to one million AI eye screenings",
+"source": "google-research",
+"published": "2026-12-11T17:00:02Z"
+},
+{
+"title": "Global models, local rivers: our flood forecasting pilot with the WMO",
+"source": "google-research",
+"published": "2026-12-08T22:34:04Z"
+},
+{
+"title": "Previewing the Model Hardware Standard \\ Anthropic",
+"source": "anthropic",
+"published": "2026-12-14T23:39:09Z"
+},
+{
+"title": "Updating the alignment and AI R&D risk assessments from our August Risk Report \\ Anthropic",
+"source": "anthropic",
+"published": "2026-12-11T00:24:09Z"
+},
+{
+"title": "Understanding the acceleration in AI capabilities \\ Anthropic",
+"source": "anthropic",
+"published": "2026-12-10T22:18:49Z"
+},
+{
+"title": "The political economy of multi-agent governance \\ Anthropic",
+"source": "anthropic",
+"published": "2026-12-09T18:26:33Z"
+},
+{
+"title": "Using Claude to find a new dwarf planet candidate in public telescope data \\ Anthropic",
+"source": "anthropic",
+"published": "2026-12-09T16:08:25Z"
+},
+{
+"title": "Small model edits can remove AI refusal behavior, but a training-based defense persists",
+"source": "msr",
+"published": "2026-12-14T17:01:03Z"
+},
+{
+"title": "Research Shaping the Future of AI: Microsoft at NeurIPS 2026",
+"source": "msr",
+"published": "2026-12-11T02:00:19Z"
+},
+{
+"title": "A Unified Framework for Probability Estimation of Data-Dependent Events",
+"source": "apple-ml",
+"published": "2026-12-10T00:00:00Z"
+},
+{
+"title": "Knack: Sample-Efficient On-the-Job Learning for Fixed-Option and Ranking Tasks",
+"source": "apple-ml",
+"published": "2026-12-10T00:00:00Z"
+},
+{
+"title": "ASTRA-bench: Evaluating Tool-Use Agent Reasoning and Action Planning with Personal User Context",
+"source": "apple-ml",
+"published": "2026-12-10T00:00:00Z"
+},
+{
+"title": "AI Agents Need Persistent Awareness, Not Just External Memory",
+"source": "apple-ml",
+"published": "2026-12-09T00:00:00Z"
+},
+{
+"title": "From pilot to production: What it takes to deploy AWS Quick at enterprise scale",
+"source": "aws-ml",
+"published": "2026-12-14T20:02:11Z"
+},
+{
+"title": "re:Invent 2026 recap: control AI costs and govern agent fleets with Amazon Bedrock, AgentCore and Strands",
+"source": "aws-ml",
+"published": "2026-12-14T18:44:07Z"
+},
+{
+"title": "Introducing Claude Managed Agents for Amazon Bedrock (preview)",
+"source": "aws-ml",
+"published": "2026-12-11T16:12:47Z"
+},
+{
+"title": "How Jamf built an agentic AI assistant with Amazon Bedrock AgentCore",
+"source": "aws-ml",
+"published": "2026-12-10T22:29:27Z"
+},
+{
+"title": "Build conversational voice agents on WebRTC with Amazon IVS",
+"source": "aws-ml",
+"published": "2026-12-10T21:29:28Z"
+},
+{
+"title": "How Databox built personalization into Genie with Amazon Bedrock AgentCore Memory",
+"source": "aws-ml",
+"published": "2026-12-10T20:12:17Z"
+},
+{
+"title": "Track agent failures with continuous insights in Amazon Bedrock AgentCore",
+"source": "aws-ml",
+"published": "2026-12-10T19:11:01Z"
+},
+{
+"title": "Amazon SageMaker AI now announces integration with AWS Glue Data Catalog and AWS Context",
+"source": "aws-ml",
+"published": "2026-12-10T18:52:09Z"
+},
+{
+"title": "Accelerate data preparation with the Amazon SageMaker AI optimizer",
+"source": "aws-ml",
+"published": "2026-12-10T17:09:29Z"
+},
+{
+"title": "From approval to enforcement: How Hyland and AWS built AI agent governance with AgentCore",
+"source": "aws-ml",
+"published": "2026-12-10T17:02:23Z"
+},
+{
+"title": "How GUESS builds shoppable looks with Amazon Bedrock",
+"source": "aws-ml",
+"published": "2026-12-10T16:52:43Z"
+},
+{
+"title": "Enable safe agentic payments through your agent with AgentCore payments",
+"source": "aws-ml",
+"published": "2026-12-09T17:59:42Z"
+},
+{
+"title": "AgentCore payments now supports agentic commerce, with Stripe, PayPal and Amazon Pay",
+"source": "aws-ml",
+"published": "2026-12-09T17:59:36Z"
+},
+{
+"title": "Odyssey\u2019s path to real-time world model inference on Amazon EC2 P6-B200",
+"source": "aws-ml",
+"published": "2026-12-08T21:36:23Z"
+},
+{
+"title": "Get transcripts in seconds with the new Amazon Transcribe synchronous API",
+"source": "aws-ml",
+"published": "2026-12-08T21:31:51Z"
+},
+{
+"title": "How CentralSquare builds and tests software with AI-driven development",
+"source": "aws-ml",
+"published": "2026-12-08T19:52:51Z"
+},
+{
+"title": "Deploy AI agents with layered, policy-governed isolation using Strands Box on Amazon Bedrock AgentCore runtime",
+"source": "aws-ml",
+"published": "2026-12-08T19:17:05Z"
+},
+{
+"title": "Refactoring tables in Datasette with \"extract columns\" (Datasette Advent Day 14)",
+"source": "simonw",
+"published": "2026-12-14T23:52:55Z"
+},
+{
+"title": "Quoting Sarah Drasner",
+"source": "simonw",
+"published": "2026-12-14T23:01:10Z"
+},
+{
+"title": "sqlite-utils 4.4",
+"source": "simonw",
+"published": "2026-12-14T22:41:58Z"
+},
+{
+"title": "shot-scraper video, to help agents make videos of their work (Datasette Advent Day 13)",
+"source": "simonw",
+"published": "2026-12-13T23:45:15Z"
+},
+{
+"title": "Sign in with Bluesky for Datasette, plus an introduction to Datasette permissions (Advent Day 12)",
+"source": "simonw",
+"published": "2026-12-12T23:54:53Z"
+},
+{
+"title": "datasette-auth-atproto 0.1",
+"source": "simonw",
+"published": "2026-12-12T23:35:39Z"
+},
+{
+"title": "Adding GraphQL support to Datasette, and assembling queries with Datasette Agent (Advent Day 11)",
+"source": "simonw",
+"published": "2026-12-11T23:52:35Z"
+},
+{
+"title": "GPT-6.3 Astra",
+"source": "simonw",
+"published": "2026-12-11T22:30:41Z"
+},
+{
+"title": "datasette-graphql 3.2a0",
+"source": "simonw",
+"published": "2026-12-11T21:16:05Z"
+},
+{
+"title": "Unpatched critical vulnerabilities in orjson",
+"source": "simonw",
+"published": "2026-12-11T08:30:19Z"
+},
+{
+"title": "sqlite-utils migrations, for repeatably applying schema changes to a SQLite database (Advent Day 10)",
+"source": "simonw",
+"published": "2026-12-10T23:29:13Z"
+},
+{
+"title": "sqlite-utils 4.3",
+"source": "simonw",
+"published": "2026-12-10T23:17:18Z"
+},
+{
+"title": "Quoting Claude Model 4",
+"source": "simonw",
+"published": "2026-12-10T07:35:15Z"
+},
+{
+"title": "PSF Fundraiser campaign for 2026",
+"source": "simonw",
+"published": "2026-12-10T01:39:20Z"
+},
+{
+"title": "Running local LLMs like Qwen inside Datasette to analyze data and build custom apps (Advent Day 9)",
+"source": "simonw",
+"published": "2026-12-09T23:56:27Z"
+},
+{
+"title": "datasette-llama-server-mac 1.1.1a0",
+"source": "simonw",
+"published": "2026-12-09T22:58:54Z"
+},
+{
+"title": "datasette-llama-server 0.1a0",
+"source": "simonw",
+"published": "2026-12-09T22:49:53Z"
+},
+{
+"title": "datasette 1.0a48",
+"source": "simonw",
+"published": "2026-12-09T05:52:48Z"
+},
+{
+"title": "dbshare.town publishes SQLite databases via AT Protocol and Bluesky",
+"source": "simonw",
+"published": "2026-12-09T04:01:29Z"
+},
+{
+"title": "The Datasette JSON API (Datasette Advent Day 8)",
+"source": "simonw",
+"published": "2026-12-08T23:58:28Z"
+},
+{
+"title": "Earshot: speech to text that stays on your device",
+"source": "simonw",
+"published": "2026-12-08T22:38:00Z"
+},
+{
+"title": "Quoting Anthropic",
+"source": "simonw",
+"published": "2026-12-08T19:17:25Z"
+},
+{
+"title": "GPT-6.3 Astra \ud83d\ude80, Inkling 2 Mini base \ud83e\udde0, abc conjecture \ud83d\udcd0",
+"source": "tldr-ai",
+"published": "2026-12-14T00:00:00Z"
+},
+{
+"title": "SpaceX Colossus 3 \ud83d\udcbb, Anthropic R&D accelerates \ud83d\udcc8, Gemini Transcribe 1 \ud83c\udf99\ufe0f",
+"source": "tldr-ai",
+"published": "2026-12-11T00:00:00Z"
+},
+{
+"title": "Claude Explore \ud83e\udd16, Midjourney v9 \ud83d\uddbc\ufe0f, Gemini agents \ud83c\udf10",
+"source": "tldr-ai",
+"published": "2026-12-10T00:00:00Z"
+},
+{
+"title": "Nano Banana 3 \ud83c\udf4c, Muse Ember 1.1 \ud83d\udd25, State of AI \ud83d\udcca",
+"source": "tldr-ai",
+"published": "2026-12-09T00:00:00Z"
+},
+{
+"title": "[AINews] OpenAI\u2019s Skydive makes for 10x-26x faster Realtime Computer Use",
+"source": "latent-space",
+"published": "2026-12-15T07:03:53Z"
+},
+{
+"title": "[AINews] GPT-6.3 Astra: OpenAI's 11th Birthday gift is smarter, 3x cheaper cost per task, native audio/video, incredible at 3D rendering, persistent mode",
+"source": "latent-space",
+"published": "2026-12-12T04:30:34Z"
+},
+{
+"title": "[AINews] TRACE Act tracks Open Weights Downloads",
+"source": "latent-space",
+"published": "2026-12-12T01:57:00Z"
+},
+{
+"title": "Inside Lovable: Engineering the $13B Vibe Coding Machine \u2014 A Latent Space \u00d7 Syntax.fm Special",
+"source": "latent-space",
+"published": "2026-12-10T21:51:50Z"
+},
+{
+"title": "Decision Models for Security: Gemini Leads, Jev Is Leaky and Clef Costs Double",
+"source": "latent-space",
+"published": "2026-12-10T14:00:00Z"
+},
+{
+"title": "[AINews] The Race for the Personal Superintelligence: Muse ~30M MAU, 32% D14 Retention, beating ChatGPT, Muse Charm positive reviews",
+"source": "latent-space",
+"published": "2026-12-10T04:44:23Z"
+},
+{
+"title": "[AINews] Nano Banana 3: Editability is All You Need",
+"source": "latent-space",
+"published": "2026-12-09T12:07:44Z"
+},
+{
+"title": "\u26a1\ufe0f The State of Agentic Commerce \u2014 Jan \u010curn, CEO of Apify",
+"source": "latent-space",
+"published": "2026-12-08T16:00:00Z"
+},
+{
+"title": "How Web Time Travel Helps Post-Train Models in Forecasting",
+"source": "latent-space",
+"published": "2026-12-08T15:00:00Z"
+},
+{
+"title": "Latest open artifacts (#26): New DeepSeek Today!, Thinking Machines on top, and finally getting Qwen 4 amid open-models\u2019 regulatory uncertainty",
+"source": "interconnects",
+"published": "2026-12-14T13:46:03Z"
+},
+{
+"title": "Advice for new people in ML",
+"source": "interconnects",
+"published": "2026-12-11T14:29:50Z"
+},
+{
+"title": "Astra 6.3: The System Card",
+"source": "zvi",
+"published": "2026-12-14T17:39:31Z"
+},
+{
+"title": "Risk Rises For Anthropic\u2019s Model 7",
+"source": "zvi",
+"published": "2026-12-13T13:31:37Z"
+},
+{
+"title": "Alignment: Fake It Until You Make It",
+"source": "zvi",
+"published": "2026-12-12T17:30:39Z"
+},
+{
+"title": "Pivots, Warnings and Revealed Preferences",
+"source": "zvi",
+"published": "2026-12-11T17:23:03Z"
+},
+{
+"title": "AI #198: Introduction to Cryptography",
+"source": "zvi",
+"published": "2026-12-10T14:38:07Z"
+},
+{
+"title": "Exploring Perplexity and How to Pace the Frontier",
+"source": "zvi",
+"published": "2026-12-09T16:15:44Z"
+},
+{
+"title": "RTFB: California Bills AB 1 and SB 27",
+"source": "zvi",
+"published": "2026-12-08T23:12:37Z"
+},
+{
+"title": "OpenAI launches Skydive to let ChatGPT control computers via live video",
+"source": "the-decoder",
+"published": "2026-12-14T20:08:32Z"
+},
+{
+"title": "OpenAI is folding ChatGPT's \"Work\" agent mode into regular chat",
+"source": "the-decoder",
+"published": "2026-12-14T19:48:19Z"
+},
+{
+"title": "Google's new Gemini agent and Gemini 4 Live turn AI into an autonomous assistant",
+"source": "the-decoder",
+"published": "2026-12-14T18:52:49Z"
+},
+{
+"title": "ByteDance's Seed3D 3.0 generates 3D objects with 4K geometry and 8K textures",
+"source": "the-decoder",
+"published": "2026-12-14T18:11:14Z"
+},
+{
+"title": "DeepSeek's V4.1-Flash-1214 update speeds up agents with parallel tool calls and expanded computer control",
+"source": "the-decoder",
+"published": "2026-12-14T16:07:19Z"
+},
+{
+"title": "Blocking AI from cryptography research could backfire on cybersecurity, expert argues",
+"source": "the-decoder",
+"published": "2026-12-14T15:19:57Z"
+},
+{
+"title": "South Korea launches free, government-backed AI service to rival ChatGPT",
+"source": "the-decoder",
+"published": "2026-12-14T14:31:53Z"
+},
+{
+"title": "How Meta's secret AI book project made scanners the next hardware casualty after GPUs and memory",
+"source": "the-decoder",
+"published": "2026-12-14T14:25:40Z"
+},
+{
+"title": "Video game traps can delay autonomous AI hackers, though newer models are already finding ways around them",
+"source": "the-decoder",
+"published": "2026-12-14T11:25:38Z"
+},
+{
+"title": "What happened when Shanghai's AI industry grew too fast for the party to keep up",
+"source": "the-decoder",
+"published": "2026-12-14T10:25:27Z"
+},
+{
+"title": "Oracle thumbs its nose at AI bears, says it\u2019s \u2018fully funded\u2019 through 2030 for its AI build-out",
+"source": "techcrunch-ai",
+"published": "2026-12-15T00:46:47Z"
+},
+{
+"title": "Perplexity raises at $35B valuation with participation from Nvidia",
+"source": "techcrunch-ai",
+"published": "2026-12-14T20:41:52Z"
+},
+{
+"title": "OpenAI\u2019s Skydive offers high-speed voice-controlled computer use",
+"source": "techcrunch-ai",
+"published": "2026-12-14T19:38:11Z"
+},
+{
+"title": "Apple says Siri Recap and Live Rewind won\u2019t ship with its latest software update",
+"source": "techcrunch-ai",
+"published": "2026-12-14T19:32:28Z"
+},
+{
+"title": "Kara raises $8.2M to cool AI chips with lab-grown diamonds",
+"source": "techcrunch-ai",
+"published": "2026-12-14T17:00:00Z"
+},
+{
+"title": "Google\u2019s new Gemini agent takes on Muse and Instinct",
+"source": "techcrunch-ai",
+"published": "2026-12-14T17:00:00Z"
+},
+{
+"title": "In 2027, Apple could launch smart glasses and so many iPhones",
+"source": "techcrunch-ai",
+"published": "2026-12-13T21:51:05Z"
+},
+{
+"title": "Claude users\u2019 biggest request is AI safety",
+"source": "techcrunch-ai",
+"published": "2026-12-13T19:33:17Z"
+},
+{
+"title": "There\u2019s more to the AI Viking slop that\u2019s circulating on the internet",
+"source": "techcrunch-ai",
+"published": "2026-12-13T16:00:00Z"
+},
+{
+"title": "Researchers found that video games like Tetris can hinder AI cyberattacks",
+"source": "techcrunch-ai",
+"published": "2026-12-13T15:00:00Z"
+},
+{
+"title": "Google may have paused its work with data-labeling startup Mercor",
+"source": "techcrunch-ai",
+"published": "2026-12-12T20:50:56Z"
+},
+{
+"title": "Ex-OpenAI and Anthropic safety insiders turn to lawmakers to rein in former employers",
+"source": "techcrunch-ai",
+"published": "2026-12-12T18:00:00Z"
+},
+{
+"title": "OpenAI reportedly sees major revenue slowdown",
+"source": "techcrunch-ai",
+"published": "2026-12-12T17:27:55Z"
+},
+{
+"title": "Zoox co-founder\u2019s newest project is a shape-shifting delivery robot",
+"source": "techcrunch-ai",
+"published": "2026-12-12T00:11:21Z"
+},
+{
+"title": "SpaceX is building a 64-foot wall around its data center. Will it stop complaints?",
+"source": "techcrunch-ai",
+"published": "2026-12-11T20:57:05Z"
+},
+{
+"title": "SpaceX-inspired heat pump startup raises $320M to cool data centers",
+"source": "techcrunch-ai",
+"published": "2026-12-11T16:10:27Z"
+},
+{
+"title": "Sex, drugs, and security clearances: The trouble with nationalizing AI",
+"source": "techcrunch-ai",
+"published": "2026-12-11T16:05:06Z"
+},
+{
+"title": "Jensen Huang had another bad day in Congress",
+"source": "techcrunch-ai",
+"published": "2026-12-11T15:59:27Z"
+},
+{
+"title": "AI agent Instinct rolls out its own app ahead of WhatsApp removal",
+"source": "techcrunch-ai",
+"published": "2026-12-11T07:41:20Z"
+},
+{
+"title": "Nvidia\u2019s stock gives back its Huang bump entirely",
+"source": "techcrunch-ai",
+"published": "2026-12-11T00:55:42Z"
+},
+{
+"title": "One of the most critical Windows vulnerabilities ever keeps getting hammered",
+"source": "ars",
+"published": "2026-12-14T21:38:06Z"
+},
+{
+"title": "SpaceX's next Starship flight will shut main engines down 1 second earlier",
+"source": "ars",
+"published": "2026-12-14T21:28:02Z"
+},
+{
+"title": "Apple\u2019s messy compliance with Russia sanctions hits developers who left country",
+"source": "ars",
+"published": "2026-12-14T21:18:21Z"
+},
+{
+"title": "R.I.P. Lee Majors: Remembering our Six Million Dollar Man",
+"source": "ars",
+"published": "2026-12-14T21:00:25Z"
+},
+{
+"title": "The looming shortage of astronaut transportation is no longer theoretical",
+"source": "ars",
+"published": "2026-12-14T20:12:41Z"
+},
+{
+"title": "A month after declaring \"Code Red,\" Microsoft suffers another outage",
+"source": "ars",
+"published": "2026-12-14T19:47:27Z"
+},
+{
+"title": "Are those mods California-compliant? Ars visits SEMA's emissions lab.",
+"source": "ars",
+"published": "2026-12-14T19:42:07Z"
+},
+{
+"title": "Trolls exploit Xbox moderation to get players suspended over GTA VI achievement",
+"source": "ars",
+"published": "2026-12-14T17:55:56Z"
+},
+{
+"title": "The Nissan Sentra review: Someone remembered how to make a good car",
+"source": "ars",
+"published": "2026-12-14T17:20:58Z"
+},
+{
+"title": "Monkeys solve the \"knapsack problem\" using approaches like algorithms",
+"source": "ars",
+"published": "2026-12-14T17:10:12Z"
+},
+{
+"title": "The free Gemini Agent begins rolling out in Gemini app today",
+"source": "ars",
+"published": "2026-12-14T17:00:04Z"
+},
+{
+"title": "\"Zombie Planets\" appear to harbor life, but that may be an illusion",
+"source": "ars",
+"published": "2026-12-14T15:38:29Z"
+},
+{
+"title": "The Soviet space program was born there\u2014now it's part of NASA's new Moon program",
+"source": "ars",
+"published": "2026-12-14T14:59:03Z"
+},
+{
+"title": "AI vultures devour remains of bankrupt companies and feast on employee data",
+"source": "ars",
+"published": "2026-12-14T12:00:59Z"
+},
+{
+"title": "El Ni\u00f1os can trigger disease outbreaks. Can surveillance get ahead of it?",
+"source": "ars",
+"published": "2026-12-13T12:05:14Z"
+},
+{
+"title": "For sale: Custom space program, ready to launch",
+"source": "ars",
+"published": "2026-12-12T12:11:14Z"
+},
+{
+"title": "Astronaut, others' letters to Arthur C. Clarke need your help digitizing",
+"source": "ars",
+"published": "2026-12-12T11:00:57Z"
+},
+{
+"title": "As medical bills crush Americans, healthcare CEOs take home $4.3B: Report",
+"source": "ars",
+"published": "2026-12-11T22:44:19Z"
+},
+{
+"title": "Discord is ditching Electron for a new Rust-based client",
+"source": "ars",
+"published": "2026-12-11T22:24:07Z"
+},
+{
+"title": "Ars is looking to hire a senior AI reporter\u2014apply if that's you!",
+"source": "ars",
+"published": "2026-12-11T21:44:27Z"
+},
+{
+"title": "The AI clone economy",
+"source": "mit-tr",
+"published": "2026-12-14T18:07:49Z"
+},
+{
+"title": "The Download: AI clones of doctors and not-quite-breakthroughs",
+"source": "mit-tr",
+"published": "2026-12-14T13:10:00Z"
+},
+{
+"title": "Doctors are getting paid $500 an hour to create AI clones of themselves",
+"source": "mit-tr",
+"published": "2026-12-14T10:00:00Z"
+},
+{
+"title": "Why dim software factories are the way forward",
+"source": "mit-tr",
+"published": "2026-12-11T18:23:07Z"
+},
+{
+"title": "The Download: AI\u2019s IVF gamble and Nvidia\u2019s anti-smuggling plan",
+"source": "mit-tr",
+"published": "2026-12-11T13:10:00Z"
+},
+{
+"title": "Four not-quite-breakthroughs that will shape 2027",
+"source": "mit-tr",
+"published": "2026-12-11T10:00:00Z"
+},
+{
+"title": "AI is infiltrating IVF. We don\u2019t know if it\u2019s actually helping.",
+"source": "mit-tr",
+"published": "2026-12-11T10:00:00Z"
+},
+{
+"title": "The Download: An AI doomsday forecast and the end of gas stations",
+"source": "mit-tr",
+"published": "2026-12-10T13:10:00Z"
+},
+{
+"title": "The EV transition is coming. What happens to gas stations?",
+"source": "mit-tr",
+"published": "2026-12-10T11:00:00Z"
+},
+{
+"title": "Roundtables: What\u2019s Working, What\u2019s Changing, What\u2019s Next in 2027",
+"source": "mit-tr",
+"published": "2026-12-10T10:00:00Z"
+},
+{
+"title": "\u2018JUST BECAUSE:\u2019 Cops Explain Why They Searched Thousands of Flock Cameras",
+"source": "404media",
+"published": "2026-12-14T22:06:31Z"
+},
+{
+"title": "Apple Delaying AI Listening Features on Apple Watch After Backlash",
+"source": "404media",
+"published": "2026-12-14T21:28:01Z"
+},
+{
+"title": "Meta wanted an 'army of contractors' on book eating duty",
+"source": "404media",
+"published": "2026-12-14T16:56:47Z"
+},
+{
+"title": "This Is How Meta Planned to Buy and Destroy Millions of Books to Train AI",
+"source": "404media",
+"published": "2026-12-14T15:51:10Z"
+},
+{
+"title": "Goodbye Marathon, the Most Beautiful and Tragic Game I Ever Played",
+"source": "404media",
+"published": "2026-12-14T14:35:55Z"
+},
+{
+"title": "Just Like Us: Baboons Love to Play Games on Touchscreens, Scientists Discover",
+"source": "404media",
+"published": "2026-12-12T12:00:00Z"
+},
+{
+"title": "Nothing burgers on the menu",
+"source": "404media",
+"published": "2026-12-11T18:17:23Z"
+},
+{
+"title": "Arizona County Approved Elon Musk\u2019s $50 Billion Data Center After 9 Hour Meeting",
+"source": "404media",
+"published": "2026-12-11T17:58:09Z"
+},
+{
+"title": "Podcast: The New Apple Watch Will Record Everyone, All the Time",
+"source": "404media",
+"published": "2026-12-11T14:56:42Z"
+},
+{
+"title": "TIME's Person of the Year Is a Piracy Kingpin",
+"source": "404media",
+"published": "2026-12-10T18:56:49Z"
+},
+{
+"title": "The Horsemen of the Attention Economy Apocalypse Want You Hooked on an Endless AI Slop Scroll",
+"source": "404media",
+"published": "2026-12-10T18:25:51Z"
+},
+{
+"title": "PSA: 404 Media Hoodies & DOOM Code Shirts Back in Stock",
+"source": "404media",
+"published": "2026-12-10T16:44:08Z"
+},
+{
+"title": "Data Center Country",
+"source": "404media",
+"published": "2026-12-10T16:06:36Z"
+},
+{
+"title": "Scientists Investigate Meaning of ;) and :3 In Study with Hundreds of People",
+"source": "404media",
+"published": "2026-12-10T15:30:37Z"
+},
+{
+"title": "West Virginia Is Building America's Data-Center Dystopia",
+"source": "404media",
+"published": "2026-12-10T15:02:22Z"
+},
+{
+"title": "Trump says 'it takes two to tango' to end war in Ukraine after Putin addresses G20",
+"source": "bbc-world",
+"published": "2026-12-15T04:15:13Z"
+},
+{
+"title": "US signs trade deals with Vietnam and India at G20",
+"source": "bbc-world",
+"published": "2026-12-15T04:05:57Z"
+},
+{
+"title": "Diplomacy and Trump branding collide at G20 summit",
+"source": "bbc-world",
+"published": "2026-12-14T21:38:18Z"
+},
+{
+"title": "Billionaire Warren Buffett leaves millions for longtime employees",
+"source": "bbc-world",
+"published": "2026-12-14T23:27:58Z"
+},
+{
+"title": "Guterres laments deepening conflict and division in farewell to United Nations",
+"source": "bbc-world",
+"published": "2026-12-15T02:18:29Z"
+},
+{
+"title": "Judge throws out classified leak case against former FBI boss James Comey",
+"source": "bbc-world",
+"published": "2026-12-15T02:06:56Z"
+},
+{
+"title": "Israel's new cabinet approves inquiry into 7 October 2023 attack",
+"source": "bbc-world",
+"published": "2026-12-14T16:03:02Z"
+},
+{
+"title": "First major redesign of euro banknotes revealed",
+"source": "bbc-world",
+"published": "2026-12-15T02:21:05Z"
+},
+{
+"title": "In the absence of answers, rumours swirl over deadly Serbian explosion",
+"source": "bbc-world",
+"published": "2026-12-14T17:55:28Z"
+},
+{
+"title": "Russia confirms Christmas and New Year ceasefires in Ukraine",
+"source": "bbc-world",
+"published": "2026-12-14T16:23:19Z"
+},
+{
+"title": "China earthquake kills 61 as rescuers search for survivors in freezing weather",
+"source": "bbc-world",
+"published": "2026-12-14T15:03:43Z"
+},
+{
+"title": "Nigeria is world's second-deadliest conflict nation after Ukraine - report",
+"source": "bbc-world",
+"published": "2026-12-14T18:06:30Z"
+},
+{
+"title": "Race to find survivors as dozens feared trapped in India coal mine",
+"source": "bbc-world",
+"published": "2026-12-14T06:57:45Z"
+},
+{
+"title": "Satellite images reveal scale of Serbia blast damage",
+"source": "bbc-world",
+"published": "2026-12-14T18:07:22Z"
+},
+{
+"title": "Teenager pleads not guilty to murder of chef in New York subway attack",
+"source": "bbc-world",
+"published": "2026-12-14T22:25:15Z"
+},
+{
+"title": "Japanese choose 'storm' as nation's word of the year",
+"source": "bbc-world",
+"published": "2026-12-14T17:17:00Z"
+},
+{
+"title": "At least 13 killed in armed attack in Colombia, president says",
+"source": "bbc-world",
+"published": "2026-12-14T18:16:02Z"
+},
+{
+"title": "Morocco appoints first ambassador to Israel after Eisenkot becomes PM",
+"source": "bbc-world",
+"published": "2026-12-14T22:17:46Z"
+},
+{
+"title": "Trump to host new Israeli PM in Florida next week",
+"source": "bbc-world",
+"published": "2026-12-14T05:17:58Z"
+},
+{
+"title": "India's biggest airline cancels more than 200 flights after Microsoft outage",
+"source": "bbc-world",
+"published": "2026-12-14T07:54:07Z"
+},
+{
+"title": "Some UK defence capabilities will soon be at lowest point, military chief warns",
+"source": "bbc-world",
+"published": "2026-12-14T19:37:42Z"
+},
+{
+"title": "Serbia explosion death toll rises to 14 as thousands still displaced",
+"source": "bbc-world",
+"published": "2026-12-13T20:59:41Z"
+},
+{
+"title": "'Guardian of the Amazon' - Chief Raoni Metuktire dies aged 94",
+"source": "bbc-world",
+"published": "2026-12-15T04:14:31Z"
+},
+{
+"title": "Thousands dress up as Santa for annual Mexico City race",
+"source": "bbc-world",
+"published": "2026-12-14T19:31:20Z"
+},
+{
+"title": "Scores killed as earthquake strikes mountainous Chinese region",
+"source": "bbc-world",
+"published": "2026-12-14T09:19:52Z"
+},
+{
+"title": "Smoke rises from site of Serbia blast as cause remains unclear",
+"source": "bbc-world",
+"published": "2026-12-13T10:38:08Z"
+},
+{
+"title": "Bondi surf lifesavers reflect on first anniversary of shooting",
+"source": "bbc-world",
+"published": "2026-12-14T01:45:17Z"
+},
+{
+"title": "A schoolboy killed a girl, then was declared insane. Her mum is suing for answers",
+"source": "bbc-world",
+"published": "2026-12-14T23:08:01Z"
+},
+{
+"title": "How India became the world's 'protest capital'",
+"source": "bbc-world",
+"published": "2026-12-15T00:31:52Z"
+},
+{
+"title": "Will the Nvidia scandal help rival chip makers?",
+"source": "bbc-world",
+"published": "2026-12-15T00:03:13Z"
+},
+{
+"title": "A year on from Bondi shooting, a divided Australia looks for hope",
+"source": "bbc-world",
+"published": "2026-12-13T19:02:42Z"
+},
+{
+"title": "In pictures: Lagos holds pet carnival in bid for Guinness World Record",
+"source": "bbc-world",
+"published": "2026-12-14T14:56:59Z"
+},
+{
+"title": "Pay growth fails to outstrip price rises for first time in more than three years",
+"source": "bbc-business",
+"published": "2026-12-15T07:24:46Z"
+},
+{
+"title": "'I got a \u00a325 dessert for \u00a32.87' - how to save on Christmas dinner with yellow sticker items",
+"source": "bbc-business",
+"published": "2026-12-15T00:55:35Z"
+},
+{
+"title": "UK electric vehicle sales target to be cut by government",
+"source": "bbc-business",
+"published": "2026-12-14T22:02:39Z"
+},
+{
+"title": "Investment firm AJ Bell latest to be hit by suspected cyber-attack",
+"source": "bbc-business",
+"published": "2026-12-14T17:52:09Z"
+},
+{
+"title": "BP agrees $3.6bn deal to exit North Sea after 60 years",
+"source": "bbc-business",
+"published": "2026-12-14T12:31:22Z"
+},
+{
+"title": "Trade wars, real wars and the economics of the G20",
+"source": "bbc-business",
+"published": "2026-12-14T15:44:55Z"
+},
+{
+"title": "Should I ask my family to pay towards Christmas dinner?",
+"source": "bbc-business",
+"published": "2026-12-14T00:01:45Z"
+},
+{
+"title": "Meta resolves outage after Instagram, Facebook and WhatsApp go down",
+"source": "bbc-business",
+"published": "2026-12-14T12:53:07Z"
+},
+{
+"title": "Anthropic boss says 'we don't know how' AI models work",
+"source": "bbc-business",
+"published": "2026-12-14T04:45:19Z"
+},
+{
+"title": "The hunt for missing flight MH370 is back on - but will finding it solve the mystery?",
+"source": "bbc-business",
+"published": "2026-12-13T00:27:57Z"
+},
+{
+"title": "Palace warning over Andrew bankers' North Korea links",
+"source": "bbc-business",
+"published": "2026-12-13T06:01:25Z"
+},
+{
+"title": "Should India's bank customers be worried about their money?",
+"source": "bbc-business",
+"published": "2026-12-13T23:34:11Z"
+},
+{
+"title": "How to keep your parcels safe from thieves ahead of Christmas",
+"source": "bbc-business",
+"published": "2026-12-13T01:30:35Z"
+},
+{
+"title": "Ryanair and Jet2 hit by data breach on 575,000 passengers",
+"source": "bbc-business",
+"published": "2026-12-12T11:14:55Z"
+},
+{
+"title": "Jensen Huang was unsure if he had security clearance. How is that possible?",
+"source": "bbc-business",
+"published": "2026-12-11T21:49:15Z"
+},
+{
+"title": "UK economy stalls in October but overall growth robust",
+"source": "bbc-business",
+"published": "2026-12-11T10:07:51Z"
+},
+{
+"title": "Lego owner set to take over UK theme park giant",
+"source": "bbc-business",
+"published": "2026-12-12T07:25:38Z"
+},
+{
+"title": "Drivers charged up to 12p more per litre for petrol in 'blackspots'",
+"source": "bbc-business",
+"published": "2026-12-11T13:47:05Z"
+},
+{
+"title": "From Christmas parties to leaving dos: Should you always go to work socials?",
+"source": "bbc-business",
+"published": "2026-12-11T00:01:36Z"
+},
+{
+"title": "Oil price falls to lowest since August on US-Iran war peace hopes",
+"source": "bbc-business",
+"published": "2026-12-11T13:53:36Z"
+},
+{
+"title": "Huang testimony angers US lawmakers despite vow to overhaul Nvidia's chip sales",
+"source": "bbc-business",
+"published": "2026-12-11T11:15:53Z"
+},
+{
+"title": "NHS contract with Palantir to cost three times original estimate",
+"source": "bbc-business",
+"published": "2026-12-11T13:44:53Z"
+},
+{
+"title": "More than \u00a39bn lost to Covid fraud still to be recovered, MPs warn",
+"source": "bbc-business",
+"published": "2026-12-11T01:34:21Z"
+},
+{
+"title": "What GWR renationalisation means for passengers",
+"source": "bbc-business",
+"published": "2026-12-11T06:20:05Z"
+},
+{
+"title": "A \u00a322 pigeon cap reveals how Britain's museums are changing - and embracing 'vibes'",
+"source": "bbc-business",
+"published": "2026-12-13T00:03:30Z"
+},
+{
+"title": "Why packaging is becoming collectable",
+"source": "bbc-business",
+"published": "2026-12-11T00:02:31Z"
+},
+{
+"title": "More teetotallers, more trade wars - the woes facing California's wine industry",
+"source": "bbc-business",
+"published": "2026-12-10T00:00:10Z"
+},
+{
+"title": "A resurgence for the soap that grows on trees",
+"source": "bbc-business",
+"published": "2026-12-09T00:00:08Z"
+},
+{
+"title": "'I got a \u00a325 dessert for \u00a32.87' - how to save on Christmas dinner with yellow sticker items",
+"source": "bbc-business",
+"published": "2026-12-15T00:55:35Z"
+},
+{
+"title": "Would you charge guests for a Christmas meal?",
+"source": "bbc-business",
+"published": "2026-12-14T06:25:50Z"
+},
+{
+"title": "Christmas easier for families in need thanks to donations, charity says",
+"source": "bbc-business",
+"published": "2026-12-14T06:22:02Z"
+},
+{
+"title": "Should I ask my family to pay towards Christmas dinner?",
+"source": "bbc-business",
+"published": "2026-12-14T00:01:45Z"
+},
+{
+"title": "I'm choosing Christmas for my son over fixing my tooth pain - I can't afford both",
+"source": "bbc-business",
+"published": "2026-12-13T07:13:08Z"
+},
+{
+"title": "Trade wars, real wars and the economics of the G20",
+"source": "bbc-business",
+"published": "2026-12-14T15:44:55Z"
+},
+{
+"title": "What's happening with BP's sell-off in the North Sea?",
+"source": "bbc-business",
+"published": "2026-12-14T14:38:35Z"
+},
+{
+"title": "Woman wins a shop rent-free for a year",
+"source": "bbc-business",
+"published": "2026-12-14T12:59:11Z"
+},
+{
+"title": "Would you charge guests for a Christmas meal?",
+"source": "bbc-business",
+"published": "2026-12-14T06:25:50Z"
+},
+{
+"title": "The Interview",
+"source": "bbc-business",
+"published": "2026-12-14T00:30:00Z"
+},
+{
+"title": "Survivors struggle to find help as sexual violence surges in DRC, doctors report",
+"source": "guardian-world",
+"published": "2026-12-15T05:00:12Z"
+},
+{
+"title": "Morocco appoints first ambassador to Israel to deepen ties",
+"source": "guardian-world",
+"published": "2026-12-14T22:54:23Z"
+},
+{
+"title": "Goons for hire: gangs using TikTok to advertise services to Kenyan politicians",
+"source": "guardian-world",
+"published": "2026-12-14T13:33:39Z"
+},
+{
+"title": "Somalia\u2019s national airline takes off again 35 years after outbreak of civil war",
+"source": "guardian-world",
+"published": "2026-12-14T09:57:54Z"
+},
+{
+"title": "Human rights must not be afterthought in dealings with Gulf states, EU told",
+"source": "guardian-world",
+"published": "2026-12-14T05:00:27Z"
+},
+{
+"title": "Revered Indigenous leader Raoni Metuktire dies in Brazil",
+"source": "guardian-world",
+"published": "2026-12-14T20:12:46Z"
+},
+{
+"title": "Gunmen kill at least 13 people in guerrilla-controlled region of Colombia",
+"source": "guardian-world",
+"published": "2026-12-14T14:34:54Z"
+},
+{
+"title": "Paul Martin, former Canadian PM and \u2018father of G20\u2019, dies aged 88",
+"source": "guardian-world",
+"published": "2026-12-14T01:24:02Z"
+},
+{
+"title": "US shipped more than half a billion in cash to Venezuela after Maduro seizure",
+"source": "guardian-world",
+"published": "2026-12-11T12:00:06Z"
+},
+{
+"title": "Colombian president says 20 Farc dissidents killed in airstrike on camp",
+"source": "guardian-world",
+"published": "2026-12-11T06:23:16Z"
+},
+{
+"title": "Japan sentences remote ringleader of tokury\u016b crime gang to death",
+"source": "guardian-world",
+"published": "2026-12-14T13:45:09Z"
+},
+{
+"title": "China earthquake kills at least 62 as rescuers race to find survivors in sub-zero temperatures",
+"source": "guardian-world",
+"published": "2026-12-14T12:09:25Z"
+},
+{
+"title": "French journalist accused of making up visit to North Korea for new book",
+"source": "guardian-world",
+"published": "2026-12-11T13:29:19Z"
+},
+{
+"title": "Punch the monkey, who won hearts for bonding with cuddly toy, dies in Japan",
+"source": "guardian-world",
+"published": "2026-12-11T10:32:12Z"
+},
+{
+"title": "Tropical cyclone in Indian Ocean makes meteorological history",
+"source": "guardian-world",
+"published": "2026-12-11T09:37:53Z"
+},
+{
+"title": "Tafe and Legal Aid in NSW latest victims of cyber-attacks as hacking crisis continues",
+"source": "guardian-world",
+"published": "2026-12-15T06:50:02Z"
+},
+{
+"title": "Victoria police \u2018not equipped\u2019 to act against CFMEU, Big Build inquiry hears, as Mick Gatto returns",
+"source": "guardian-world",
+"published": "2026-12-15T06:34:15Z"
+},
+{
+"title": "Experts say sniffer dogs encourage harmful drug taking at festivals. NSW police is keeping them anyway",
+"source": "guardian-world",
+"published": "2026-12-15T06:08:23Z"
+},
+{
+"title": "Graphic texts from Alan Jones were banter between friends, broadcaster\u2019s defence tells court",
+"source": "guardian-world",
+"published": "2026-12-15T05:28:47Z"
+},
+{
+"title": "Should Australia follow the UK\u2019s lead and crack down on \u2018headphone dodgers\u2019 on public transport?",
+"source": "guardian-world",
+"published": "2026-12-15T04:00:10Z"
+},
+{
+"title": "Staff at aviation body Iata seek inquiry into alleged bullying and poor working conditions",
+"source": "guardian-world",
+"published": "2026-12-15T06:00:15Z"
+},
+{
+"title": "Saxony-Anhalt\u2019s far-right government moves to exit German public broadcaster",
+"source": "guardian-world",
+"published": "2026-12-15T06:00:14Z"
+},
+{
+"title": "UK has new plans to defend itself and Nato from Russian attack, defence chief says",
+"source": "guardian-world",
+"published": "2026-12-14T19:46:47Z"
+},
+{
+"title": "Serbians return to devastated homes to collect belongings after deadly factory blasts",
+"source": "guardian-world",
+"published": "2026-12-14T18:18:03Z"
+},
+{
+"title": "Storks and kingfishers to feature on redesigned euro banknotes",
+"source": "guardian-world",
+"published": "2026-12-14T18:13:02Z"
+},
+{
+"title": "Iran arrests militant hijab advocate in crackdown on perceived extremists",
+"source": "guardian-world",
+"published": "2026-12-15T06:00:12Z"
+},
+{
+"title": "Campaigners welcome UK charity\u2019s apology over cancelled screening of Gaza film",
+"source": "guardian-world",
+"published": "2026-12-14T16:13:50Z"
+},
+{
+"title": "Israel\u2019s new government approves inquiry into 7 October 2023 attacks",
+"source": "guardian-world",
+"published": "2026-12-14T14:07:45Z"
+},
+{
+"title": "UK to oppose candidacy of UAE\u2019s Lana Nusseibeh for UN secretary general",
+"source": "guardian-world",
+"published": "2026-12-14T14:00:53Z"
+},
+{
+"title": "UK-made munition apparently used in deadly Saudi airstrike on Yemen",
+"source": "guardian-world",
+"published": "2026-12-14T05:00:25Z"
+},
+{
+"title": "Public inquiry orders new analysis of graphic images of Afghans killed in SAS raids",
+"source": "guardian-world",
+"published": "2026-12-13T12:47:24Z"
+},
+{
+"title": "Escaped tiger in India evades capture despite being hit by tranquilliser dart",
+"source": "guardian-world",
+"published": "2026-12-11T08:36:51Z"
+},
+{
+"title": "More than 2,600 jobs will be created in UK by Indian firms after trade trip, Healey says",
+"source": "guardian-world",
+"published": "2026-12-10T07:58:30Z"
+},
+{
+"title": "Elephants deployed as part of massive hunt for man-eating tiger that escaped zoo in India",
+"source": "guardian-world",
+"published": "2026-12-09T06:37:56Z"
+},
+{
+"title": "It\u2019s tweakmas: aesthetic clinics at luxury retailers report surge in pre-festive work",
+"source": "guardian-world",
+"published": "2026-12-15T07:00:16Z"
+},
+{
+"title": "University\u2019s first \u2018micro-qualification\u2019 graduates: \u2018This sort of thing isn\u2019t usually for us\u2019",
+"source": "guardian-world",
+"published": "2026-12-15T07:00:15Z"
+},
+{
+"title": "Short-dated gilts: why savvy UK savers are flocking to government bonds",
+"source": "guardian-world",
+"published": "2026-12-15T07:00:14Z"
+},
+{
+"title": "Letting children taste alcohol linked to greater risk of unsupervised drinking later on",
+"source": "guardian-world",
+"published": "2026-12-15T06:00:15Z"
+},
+{
+"title": "Burnham urged to hold Covid-style briefing on scale of climate crisis",
+"source": "guardian-world",
+"published": "2026-12-15T06:00:14Z"
+},
+{
+"title": "World leaders gather at Trump\u2019s Mar-a-lago resort \u2013 as it happened",
+"source": "guardian-world",
+"published": "2026-12-15T06:07:03Z"
+},
+{
+"title": "The secrets of the ICE spies disguised as activists - podcast",
+"source": "guardian-world",
+"published": "2026-12-15T03:00:09Z"
+},
+{
+"title": "ICE officers say Bay Area arrests were approved with heart emojis, not warrants",
+"source": "guardian-world",
+"published": "2026-12-15T02:59:13Z"
+},
+{
+"title": "\u2018We are devastated\u2019: Texas plaintiffs in Ten Commandments in schools case condemn US supreme court decision \u2013 as it happened",
+"source": "guardian-world",
+"published": "2026-12-15T00:35:00Z"
+},
+{
+"title": "Warren Buffett\u2019s will sets aside millions for his longtime employees",
+"source": "guardian-world",
+"published": "2026-12-15T00:34:43Z"
+},
+{
+"title": "White House holds hearing on Lisa Cook in latest effort to oust Fed governor",
+"source": "guardian-biz",
+"published": "2026-12-14T17:21:14Z"
+},
+{
+"title": "Kristen Welker on prepping for Meet the Press, exhilarating interviews \u2013 and grilling Trump",
+"source": "guardian-biz",
+"published": "2026-12-14T11:00:21Z"
+},
+{
+"title": "Is the US economy struggling or booming? Depends on your subway stop",
+"source": "guardian-biz",
+"published": "2026-12-13T12:00:05Z"
+},
+{
+"title": "Oil prices drop to lowest level since August amid hopes of de-escalation in Iran war",
+"source": "guardian-biz",
+"published": "2026-12-11T10:10:35Z"
+},
+{
+"title": "US stocks tumble amid fears over AI overspending and higher interest rates",
+"source": "guardian-biz",
+"published": "2026-12-10T22:02:47Z"
+},
+{
+"title": "Fed votes to raise interest rates for second time this year in bid to curb inflation",
+"source": "guardian-biz",
+"published": "2026-12-09T22:49:18Z"
+},
+{
+"title": "Trump aide Natalie Harp \u2018emailed Fed officials urging them to cut interest rates\u2019",
+"source": "guardian-biz",
+"published": "2026-12-09T11:06:49Z"
+},
+{
+"title": "Advocates push to delay Snap cuts as states brace for billions in costs",
+"source": "guardian-biz",
+"published": "2026-12-09T11:00:38Z"
+},
+{
+"title": "Americans split on whether their quality of life will improve under new Congress, poll finds",
+"source": "guardian-biz",
+"published": "2026-12-08T11:00:48Z"
+},
+{
+"title": "What\u2019s ruining grandma\u2019s recipes? It\u2019s probably Wall Street",
+"source": "guardian-biz",
+"published": "2026-12-12T12:00:33Z"
+},
+{
+"title": "AI is about to bestow income inequality we\u2019ve never seen before",
+"source": "guardian-biz",
+"published": "2026-12-11T11:00:04Z"
+},
+{
+"title": "Did Russia really try to hack the UK\u2019s energy network, and how do we know?",
+"source": "guardian-biz",
+"published": "2026-12-14T15:35:35Z"
+},
+{
+"title": "\u2018Vitamin Valley\u2019: the European firm taking a stand against Chinese dominance",
+"source": "guardian-biz",
+"published": "2026-12-13T13:00:07Z"
+},
+{
+"title": "Plain cakes and fewer parties: Santa tightens his belt in Japan amid surging prices",
+"source": "guardian-biz",
+"published": "2026-12-11T04:54:06Z"
+},
+{
+"title": "VW offers staff \u20ac50,000 \u2018sprint bonus\u2019 to leave as it struggles to compete with China",
+"source": "guardian-biz",
+"published": "2026-12-09T13:47:14Z"
+},
+{
+"title": "Divisions Over War in Ukraine Show as Putin Addresses G20 Summit",
+"source": "nyt-world",
+"published": "2026-12-15T05:29:03Z"
+},
+{
+"title": "Earthquake in Northwest China Kills at Least 62",
+"source": "nyt-world",
+"published": "2026-12-14T13:28:09Z"
+},
+{
+"title": "How Eisenkot Could Break With Netanyahu on Israel\u2019s Approach to Iran",
+"source": "nyt-world",
+"published": "2026-12-14T10:24:59Z"
+},
+{
+"title": "Dozens of Miners Missing After Deadly Blast in India",
+"source": "nyt-world",
+"published": "2026-12-14T18:31:39Z"
+},
+{
+"title": "Honor, Shields and Swagger: The Legend of Zulu Stick Fighting in South Africa",
+"source": "nyt-world",
+"published": "2026-12-14T19:59:00Z"
+},
+{
+"title": "Fries, Coffins, Cars: A Second \u2018China Shock\u2019 Alarms Europe",
+"source": "nyt-world",
+"published": "2026-12-15T00:22:51Z"
+},
+{
+"title": "Israel Starts Oct. 7 Inquiry, Including Into Netanyahu\u2019s Actions Before",
+"source": "nyt-world",
+"published": "2026-12-14T19:07:40Z"
+},
+{
+"title": "Xi Warns Europe Not to Try to Cut China Out",
+"source": "nyt-world",
+"published": "2026-12-14T12:40:46Z"
+},
+{
+"title": "How Ukrainians Seized Professor Molchanov, a Russian Research Vessel",
+"source": "nyt-world",
+"published": "2026-12-14T12:05:59Z"
+},
+{
+"title": "Eisenkot Gets to Work in Israel Even as Protests Erupt",
+"source": "nyt-world",
+"published": "2026-12-13T19:47:41Z"
+},
+{
+"title": "Serbian Factory Blasts Fit a Pattern of Mayhem",
+"source": "nyt-world",
+"published": "2026-12-13T20:46:43Z"
+},
+{
+"title": "Visions of Apocalypse for Neighbors of Explosives Plant That Blew Up",
+"source": "nyt-world",
+"published": "2026-12-14T08:35:40Z"
+},
+{
+"title": "A Teenage Hero of a Terrorist Attack Seeks a New Mission and Purpose",
+"source": "nyt-world",
+"published": "2026-12-14T19:00:15Z"
+},
+{
+"title": "\u2018Calling Hospital After Hospital\u2019: South Korea\u2019s E.R. Fix Yet to Reach Patients",
+"source": "nyt-world",
+"published": "2026-12-15T07:28:17Z"
+},
+{
+"title": "From Perfume to Meth: How Traffickers Are Using Chemicals Too Common to Ban",
+"source": "nyt-world",
+"published": "2026-12-15T03:00:19Z"
+},
+{
+"title": "Egypt\u2019s Journalists on Trial",
+"source": "nyt-world",
+"published": "2026-12-15T05:56:39Z"
+},
+{
+"title": "Raoni Metuktire, Amazonian Chief Who Defended Indigenous Rights, Has Died",
+"source": "nyt-world",
+"published": "2026-12-14T23:23:23Z"
+},
+{
+"title": "Japan\u2019s Leader Seeks to Talk Defense With Trump",
+"source": "nyt-world",
+"published": "2026-12-14T15:58:08Z"
+},
+{
+"title": "Vietnam\u2019s Leader Courts Trump to Try to Head Off Steep Tariffs",
+"source": "nyt-world",
+"published": "2026-12-14T15:54:59Z"
+},
+{
+"title": "Microsoft Outage Affects Cloud Services, a Month After Major Disruption",
+"source": "nyt-world",
+"published": "2026-12-14T11:40:20Z"
+},
+{
+"title": "Why Did We Evolve to Dream? Scientists Want to Know.",
+"source": "nyt-world",
+"published": "2026-12-14T15:53:19Z"
+},
+{
+"title": "Born Into Yemen\u2019s War",
+"source": "nyt-world",
+"published": "2026-12-14T11:29:13Z"
+},
+{
+"title": "\u2018Everything Had to Be Montessori\u2019: The Rise of a Hot Toy Trend",
+"source": "nyt-world",
+"published": "2026-12-14T11:54:02Z"
+},
+{
+"title": "Paul Martin, Canadian Prime Minister in the 2000s, Dies at 88",
+"source": "nyt-world",
+"published": "2026-12-14T00:39:37Z"
+},
+{
+"title": "U.K. Leader Blames Russia for Cyber Attack on Energy Sector",
+"source": "nyt-world",
+"published": "2026-12-14T18:46:08Z"
+},
+{
+"title": "Rare-Earth Shortages Raise the Stakes for Trump\u2019s Meeting With Xi",
+"source": "nyt-world",
+"published": "2026-12-14T15:25:22Z"
+},
+{
+"title": "A Chance for a U.S.-Israel Reset",
+"source": "nyt-world",
+"published": "2026-12-14T05:37:57Z"
+},
+{
+"title": "An Escaped Tiger Is Captured in India, Ending a Frantic Weeklong Search",
+"source": "nyt-world",
+"published": "2026-12-13T14:56:07Z"
+},
+{
+"title": "Pope Leo XIV To Make Ronald A. Hicks of New York a Cardinal",
+"source": "nyt-world",
+"published": "2026-12-13T20:17:29Z"
+},
+{
+"title": "Families of Detained Scholars in China Look to Trump",
+"source": "nyt-world",
+"published": "2026-12-14T15:06:15Z"
+},
+{
+"title": "Me, Svalbard and the World\u2019s Last Seeds",
+"source": "nyt-world",
+"published": "2026-12-13T12:25:34Z"
+},
+{
+"title": "Death Toll Rises to 13 in Serbia Explosions",
+"source": "nyt-world",
+"published": "2026-12-14T08:35:51Z"
+},
+{
+"title": "A Year After Bondi Massacre, Australia Struggles for Unity",
+"source": "nyt-world",
+"published": "2026-12-13T07:05:42Z"
+},
+{
+"title": "Thousands Heed Netanyahu\u2019s Call to Protest Israel\u2019s New Government",
+"source": "nyt-world",
+"published": "2026-12-13T10:01:04Z"
+},
+{
+"title": "Canada and India Reach Sweeping Trade Deal",
+"source": "nyt-world",
+"published": "2026-12-12T23:22:39Z"
+},
+{
+"title": "Blasts at Serbian Explosives Factory Kill at Least 11 and Injure Hundreds",
+"source": "nyt-world",
+"published": "2026-12-12T19:41:31Z"
+},
+{
+"title": "Serbia\u2019s Arms Industry Sold to Ukraine for Years, Audit Shows",
+"source": "nyt-world",
+"published": "2026-12-13T20:07:05Z"
+},
+{
+"title": "Belgian Prime Minister Resigns as Budget Woes Topple Government",
+"source": "nyt-world",
+"published": "2026-12-12T17:38:54Z"
+},
+{
+"title": "Residents described scenes \u2018straight out of an American movie.\u2019",
+"source": "nyt-world",
+"published": "2026-12-12T16:16:24Z"
+},
+{
+"title": "Serbian Authorities Are Not Ruling Out Sabotage as Possible Cause of Explosion",
+"source": "nyt-world",
+"published": "2026-12-12T15:32:22Z"
+},
+{
+"title": "How Kaliningrad, a Russian Exclave on the Baltic Sea, Became a Flashpoint With Europe",
+"source": "nyt-world",
+"published": "2026-12-13T11:03:41Z"
+},
+{
+"title": "Deadly Explosion Comes as Serbia Awaits a New Government",
+"source": "nyt-world",
+"published": "2026-12-12T14:18:43Z"
+},
+{
+"title": "Strike on Yemen Prison Kills More Than 50, Houthi Health Ministry Says",
+"source": "nyt-world",
+"published": "2026-12-12T16:03:04Z"
+},
+{
+"title": "Party Favor",
+"source": "nyt-world",
+"published": "2026-12-12T11:19:26Z"
+},
+{
+"title": "Canada\u2019s National Security Shifts to Meet a Brave New World",
+"source": "nyt-world",
+"published": "2026-12-12T11:00:10Z"
+},
+{
+"title": "Ethel Caterham, World\u2019s Oldest Person, Dies at 117",
+"source": "nyt-world",
+"published": "2026-12-12T22:37:02Z"
+},
+{
+"title": "U.S. Trade and Tech Pressure on Asia Could Be Mexico\u2019s Opening",
+"source": "nyt-world",
+"published": "2026-12-12T10:01:38Z"
+},
+{
+"title": "A Company Says It Has Turned Pigeons Into Drones. Scientists Are Crying Foul.",
+"source": "nyt-world",
+"published": "2026-12-12T10:01:33Z"
+},
+{
+"title": "Here\u2019s the latest.",
+"source": "nyt-world",
+"published": "2026-12-12T18:34:48Z"
+},
+{
+"title": "Marks & Spencer Executive Kathryn Turner Is Britain\u2019s New TikTok Queen of Food",
+"source": "nyt-world",
+"published": "2026-12-14T15:56:15Z"
+},
+{
+"title": "From the French Riviera, the Mayor of Cannes Shakes Up France\u2019s Election",
+"source": "nyt-world",
+"published": "2026-12-14T22:36:39Z"
+},
+{
+"title": "Netanyahu Vows to Fight Israel\u2019s New Government. It Might Be His Last Stand.",
+"source": "nyt-world",
+"published": "2026-12-12T15:46:35Z"
+},
+{
+"title": "Harry Potter and the Prisoners of the Christmas Market Queue",
+"source": "nyt-world",
+"published": "2026-12-12T05:01:08Z"
+},
+{
+"title": "Indian Prime Minister Modi Holds Rally in Toronto, Drawing Thousands",
+"source": "nyt-world",
+"published": "2026-12-12T02:13:21Z"
+},
+{
+"title": "Here\u2019s How the United States Is Ruling Venezuela",
+"source": "nyt-world",
+"published": "2026-12-11T23:54:12Z"
+},
+{
+"title": "He Helped Topple Maduro. A Giant Oil Deal Was His Reward.",
+"source": "nyt-world",
+"published": "2026-12-13T20:16:17Z"
+},
+{
+"title": "Archaeologists Uncover Rare Details Inside Ancient Nubian Church",
+"source": "nyt-world",
+"published": "2026-12-11T22:04:54Z"
+},
+{
+"title": "At Least 2 Injured in Plane Collision at J.F.K.",
+"source": "nyt-business",
+"published": "2026-12-15T07:07:07Z"
+},
+{
+"title": "Warren Buffett Didn\u2019t Forget Employees, Journalists and a Bridge Partner in His Will",
+"source": "nyt-business",
+"published": "2026-12-15T03:32:34Z"
+},
+{
+"title": "States Sue Federal Regulator Over New Prediction Market Rule",
+"source": "nyt-business",
+"published": "2026-12-15T02:31:28Z"
+},
+{
+"title": "China Wants to Encourage Spending, but Consumers Are Holding Back",
+"source": "nyt-business",
+"published": "2026-12-15T02:28:49Z"
+},
+{
+"title": "The Internet Is Losing Its Mind Over This Bucket",
+"source": "nyt-business",
+"published": "2026-12-14T23:35:46Z"
+},
+{
+"title": "Cash in Europe Gets a Makeover: It\u2019s Gone to the Birds.",
+"source": "nyt-business",
+"published": "2026-12-14T21:25:55Z"
+},
+{
+"title": "Will Congress Give Shelter Dogs and Cats a Treat for the Holidays?",
+"source": "nyt-business",
+"published": "2026-12-14T18:07:08Z"
+},
+{
+"title": "Trump Media Shareholders Approve Merger With Nuclear Fusion Company",
+"source": "nyt-business",
+"published": "2026-12-14T22:29:21Z"
+},
+{
+"title": "G.M. and Ford Race to Try to Catch Up to China on Batteries",
+"source": "nyt-business",
+"published": "2026-12-14T15:49:50Z"
+},
+{
+"title": "The Deepening Challenges Facing A.I. Data Center Companies",
+"source": "nyt-business",
+"published": "2026-12-14T16:04:10Z"
+},
+{
+"title": "What to Expect From Trump and Xi\u2019s Next Meeting",
+"source": "nyt-business",
+"published": "2026-12-14T13:29:57Z"
+},
+{
+"title": "How a Tiny Chip Became America\u2019s Biggest Weapon",
+"source": "nyt-business",
+"published": "2026-12-14T11:00:13Z"
+},
+{
+"title": "BP Strikes $3.6 Billion Deal to Sell Its Last North Sea Business",
+"source": "nyt-business",
+"published": "2026-12-14T14:02:51Z"
+},
+{
+"title": "Lisa Cook, Fed Governor Targeted by Trump, to Face Fresh Scrutiny in Closed-Door Hearing",
+"source": "nyt-business",
+"published": "2026-12-14T17:38:50Z"
+},
+{
+"title": "Economic Tension Between U.S. and Its Allies and Adversaries Hangs Over G20",
+"source": "nyt-business",
+"published": "2026-12-14T19:18:48Z"
+},
+{
+"title": "Play It Again? Three Unlikely Heirs Have New Ideas for \u2018Casablanca\u2019",
+"source": "nyt-business",
+"published": "2026-12-14T10:02:10Z"
+},
+{
+"title": "Privately Held Start-Ups Like OpenAI Are Making Investors Rich. Few Can Participate.",
+"source": "nyt-business",
+"published": "2026-12-14T10:01:39Z"
+},
+{
+"title": "31.5 Million Nutribullet Blenders Are Recalled After Reports of Cuts and Burns",
+"source": "nyt-business",
+"published": "2026-12-13T20:14:31Z"
+},
+{
+"title": "Teens\u2019 Retort to All Things Untrue or Uncool: \u2018That\u2019s A.I.\u2019",
+"source": "nyt-business",
+"published": "2026-12-13T10:00:40Z"
+},
+{
+"title": "The C.E.O. Who Eats Ice Cream All Day Thinks You Should, Too",
+"source": "nyt-business",
+"published": "2026-12-13T10:00:34Z"
+},
+{
+"title": "Scammers Use A.I. to Turn Holiday Shopping Into Big Paydays",
+"source": "nyt-business",
+"published": "2026-12-13T10:00:30Z"
+},
+{
+"title": "A Federal Ban on Hemp Sales Is in Effect: Here\u2019s What to Know.",
+"source": "nyt-business",
+"published": "2026-12-12T20:09:35Z"
+},
+{
+"title": "Helene Hahn Loyd, a Hollywood Force With a Cinderella Story, Has Died",
+"source": "nyt-business",
+"published": "2026-12-12T15:24:18Z"
+},
+{
+"title": "The Lavish Company Holiday Party Is Back. $20,000 Tuna Anyone?",
+"source": "nyt-business",
+"published": "2026-12-13T01:22:05Z"
+},
+{
+"title": "TIAA Added Random People to a Woman\u2019s Retirement Account. Why?",
+"source": "nyt-business",
+"published": "2026-12-14T21:41:42Z"
+},
+{
+"title": "The Electrical Grid That Couldn\u2019t Stay Current",
+"source": "nyt-business",
+"published": "2026-12-12T21:22:23Z"
+},
+{
+"title": "Iran War Could Usher in a New Energy World Order",
+"source": "nyt-business",
+"published": "2026-12-12T10:01:04Z"
+},
+{
+"title": "Police Turn to A.I., Seeking More Tools to Help Solve Gun Crime",
+"source": "nyt-business",
+"published": "2026-12-12T10:00:10Z"
+},
+{
+"title": "Inside the Tumult at New York Public Radio",
+"source": "nyt-business",
+"published": "2026-12-14T10:30:52Z"
+},
+{
+"title": "Maryland Declares Emergency Amid Cyberattack on Unemployment Systems",
+"source": "nyt-business",
+"published": "2026-12-11T22:01:55Z"
+},
+{
+"title": "Canada Pays Carmaker to Mothball Plant and Keep Workers Until Trump Leaves",
+"source": "nyt-business",
+"published": "2026-12-11T18:38:08Z"
+},
+{
+"title": "Lawyers for Lisa Cook, Fed Governor Targeted by Trump, Raise Fears of an \u2018Ambush\u2019",
+"source": "nyt-business",
+"published": "2026-12-11T18:14:15Z"
+},
+{
+"title": "Netflix Is Said to Strike $3.5 Billion World Cup Deal as It Expands Live Sports",
+"source": "nyt-business",
+"published": "2026-12-11T22:39:04Z"
+},
+{
+"title": "Hack Exposes Passport Details of Prince Harry, Bill Gates and More Leaders",
+"source": "nyt-business",
+"published": "2026-12-12T09:02:33Z"
+},
+{
+"title": "Former New York Public Radio C.E.O. Sues, Alleging Discrimination",
+"source": "nyt-business",
+"published": "2026-12-11T16:29:23Z"
+},
+{
+"title": "Blumenthal Urges Inquiry of Google for Potential School Tech \u2018Monopoly\u2019",
+"source": "nyt-business",
+"published": "2026-12-11T16:36:22Z"
+},
+{
+"title": "Democrats Eye Ways to Repeal Trump\u2019s Tariffs and Restrict Trade War",
+"source": "nyt-business",
+"published": "2026-12-11T18:29:48Z"
+},
+{
+"title": "Carnival Agrees to Pay $10.1 Million for Wastewater Violations",
+"source": "nyt-business",
+"published": "2026-12-11T15:55:49Z"
+},
+{
+"title": "Ireland\u2019s Rapid Economy Growth Exposes Affordable Housing Gap",
+"source": "nyt-business",
+"published": "2026-12-13T08:20:04Z"
+},
+{
+"title": "New Permitting Law Will Lead to More Power Lines and Pipelines",
+"source": "nyt-business",
+"published": "2026-12-12T01:42:15Z"
+},
+{
+"title": "Oil Prices Drop to Lowest Level in Months",
+"source": "nyt-business",
+"published": "2026-12-11T21:17:50Z"
+},
+{
+"title": "Democrats Question KPMG for Details on How Trump Uses Venezuelan Oil Money",
+"source": "nyt-business",
+"published": "2026-12-11T14:32:03Z"
+},
+{
+"title": "Donating to Charity Has an Added Bonus This Year: A Tax Deduction",
+"source": "nyt-business",
+"published": "2026-12-11T14:00:05Z"
+},
+{
+"title": "Nvidia\u2019s Bid to Allay Security Fears May Hit Its Customers",
+"source": "nyt-business",
+"published": "2026-12-11T17:56:09Z"
+},
+{
+"title": "Brazil's Chief Raoni, who took the fight for the Amazon global, dies at 94",
+"source": "npr-world",
+"published": "2026-12-14T19:04:49Z"
+},
+{
+"title": "Breaking with Netanyahu, Israel's new government launches Oct. 7 inquiry",
+"source": "npr-world",
+"published": "2026-12-14T12:42:40Z"
+},
+{
+"title": "Trump hosts G20 summit in Florida. And, White House holds a 'hearing' for Lisa Cook",
+"source": "npr-world",
+"published": "2026-12-14T12:02:02Z"
+},
+{
+"title": "Trump's Florida G20 summit begins Monday with some notable absences",
+"source": "npr-world",
+"published": "2026-12-14T09:03:21Z"
+},
+{
+"title": "Strong earthquake in northwest China kills at least 62 as rescuers largely complete their search",
+"source": "npr-world",
+"published": "2026-12-14T06:46:24Z"
+},
+{
+"title": "After 8 days on the lam in an Indian forest, an escaped tiger has been captured",
+"source": "npr-world",
+"published": "2026-12-13T22:28:54Z"
+},
+{
+"title": "A return to Haiti's Hotel Oloffson",
+"source": "npr-world",
+"published": "2026-12-13T22:01:53Z"
+},
+{
+"title": "The era of globalism is over, says the Trump administration ahead of G20 summit",
+"source": "npr-world",
+"published": "2026-12-13T22:01:49Z"
+},
+{
+"title": "Explosions and bombs in Rome stoke fear of criminal turf war in Italy's capital",
+"source": "npr-world",
+"published": "2026-12-13T22:01:47Z"
+},
+{
+"title": "A 116-year-old Pennsylvania woman has been named the world's oldest person",
+"source": "npr-world",
+"published": "2026-12-13T12:45:12Z"
+},
+{
+"title": "Crypto and private equity could come to your 401(k) under new Labor Department rule",
+"source": "npr-economy",
+"published": "2026-12-13T12:15:50Z"
+},
+{
+"title": "Will this law lower your electricity bill?",
+"source": "npr-economy",
+"published": "2026-12-11T12:00:00Z"
+},
+{
+"title": "Economist discusses latest Consumer Price Index report",
+"source": "npr-economy",
+"published": "2026-12-11T11:38:54Z"
+},
+{
+"title": "Can the lessons of 1929 help us avert another economic crisis?",
+"source": "npr-economy",
+"published": "2026-12-11T10:00:00Z"
+},
+{
+"title": "Inflation stays high at 3.7% in November even as gas prices fall",
+"source": "npr-economy",
+"published": "2026-12-10T13:40:28Z"
+},
+{
+"title": "Labor Department releases cost-of-living report",
+"source": "npr-economy",
+"published": "2026-12-10T09:45:59Z"
+},
+{
+"title": "How the Fed's interest rate hike could affect consumer prices",
+"source": "npr-economy",
+"published": "2026-12-10T09:45:53Z"
+},
+{
+"title": "The Federal Reserve raises key interest rate despite pressure from Trump to cut",
+"source": "npr-economy",
+"published": "2026-12-09T19:05:41Z"
+},
+{
+"title": "Federal Reserve expected to raise interest rates",
+"source": "npr-economy",
+"published": "2026-12-09T09:41:04Z"
+},
+{
+"title": "How the Fed raising rates might affect the economy",
+"source": "npr-economy",
+"published": "2026-12-09T09:41:00Z"
+},
+{
+"title": "Venezuelan political prisoners freed after mass pardon",
+"source": "aljazeera",
+"published": "2026-12-15T07:29:30Z"
+},
+{
+"title": "Full speech: Putin tells G20 Ukraine war was not an \u2018invasion\u2019",
+"source": "aljazeera",
+"published": "2026-12-15T07:03:02Z"
+},
+{
+"title": "Moise Kouame and Lleyton Hewitt\u2019s son Cruz handed Australian Open wildcards",
+"source": "aljazeera",
+"published": "2026-12-15T06:36:33Z"
+},
+{
+"title": "Mamdani vows justice after not guilty plea in subway killing",
+"source": "aljazeera",
+"published": "2026-12-15T06:25:39Z"
+},
+{
+"title": "Colombia severs diplomatic ties with Cuba and Nicaragua",
+"source": "aljazeera",
+"published": "2026-12-15T06:15:15Z"
+},
+{
+"title": "Legendary investor Warren Buffett\u2019s will revealed",
+"source": "aljazeera",
+"published": "2026-12-15T05:58:40Z"
+},
+{
+"title": "G20 summit opens with leaders divided on Ukraine war, international trade",
+"source": "aljazeera",
+"published": "2026-12-15T05:57:44Z"
+},
+{
+"title": "Colombia plans to extradite four suspects to US over plot against president",
+"source": "aljazeera",
+"published": "2026-12-15T05:14:38Z"
+},
+{
+"title": "Pakistani Kashmir protest ends, but apparent calm masks lingering tensions",
+"source": "aljazeera",
+"published": "2026-12-15T05:07:48Z"
+},
+{
+"title": "India and US sign $500bn trade deal",
+"source": "aljazeera",
+"published": "2026-12-15T04:58:19Z"
+},
+{
+"title": "Colombia cuts ties with Cuba and Nicaragua, orders diplomats to leave",
+"source": "aljazeera",
+"published": "2026-12-15T04:33:19Z"
+},
+{
+"title": "91-year-old Greek woman evicted from Athens home by Israeli owner",
+"source": "aljazeera",
+"published": "2026-12-15T04:26:05Z"
+},
+{
+"title": "Israeli forces arrest Al Jazeera correspondent in occupied West Bank",
+"source": "aljazeera",
+"published": "2026-12-15T04:05:36Z"
+},
+{
+"title": "IPL vs PSL: Last-minute player withdrawals, late signings, schedules, draft",
+"source": "aljazeera",
+"published": "2026-12-15T03:44:58Z"
+},
+{
+"title": "Entire police department resigns after 70-year-old woman is tasered",
+"source": "aljazeera",
+"published": "2026-12-15T03:37:37Z"
+},
+{
+"title": "OpenAI launches AI tool allowing users to control their computer by voice",
+"source": "aljazeera",
+"published": "2026-12-15T02:58:24Z"
+},
+{
+"title": "\u2018Our hero\u2019: Sister remembers David Alston, slain in Milwaukee mosque attack",
+"source": "aljazeera",
+"published": "2026-12-15T02:46:39Z"
+},
+{
+"title": "Going days without food: Inside South Sudan\u2019s hunger crisis",
+"source": "aljazeera",
+"published": "2026-12-15T02:29:24Z"
+},
+{
+"title": "Israel strikes Lebanon in first attack under new Eisenkot government",
+"source": "aljazeera",
+"published": "2026-12-15T02:22:15Z"
+},
+{
+"title": "Senegal\u2019s Faye bypasses parliament to enact 2027 budget for IMF bailout",
+"source": "aljazeera",
+"published": "2026-12-15T02:03:09Z"
+},
+{
+"title": "Mexican influencer shot dead during livestream",
+"source": "aljazeera",
+"published": "2026-12-15T01:32:11Z"
+},
+{
+"title": "North Korea sets nuclear programme goals, defying calls to denuclearise",
+"source": "aljazeera",
+"published": "2026-12-15T01:00:39Z"
+},
+{
+"title": "Is US political rhetoric fuelling anti-Muslim violence?",
+"source": "aljazeera",
+"published": "2026-12-15T00:50:52Z"
+},
+{
+"title": "Delcy Rodriguez announces Venezuela\u2019s \u2018largest\u2019 presidential pardon",
+"source": "aljazeera",
+"published": "2026-12-15T00:41:35Z"
+},
+{
+"title": "Houthis claim dozens killed in Saudi-led strike on prison",
+"source": "aljazeera",
+"published": "2026-12-15T00:33:48Z"
+},
+{
+"title": "India and US sign interim trade deal, eye $500 billion target by 2030",
+"source": "dw",
+"published": "2026-12-15T06:46:00Z"
+},
+{
+"title": "Israel's new government approves inquiry into October 7 Hamas attacks",
+"source": "dw",
+"published": "2026-12-15T06:26:00Z"
+},
+{
+"title": "Venezuela grants amnesty to more than 1,000 detainees",
+"source": "dw",
+"published": "2026-12-15T04:16:00Z"
+},
+{
+"title": "Brazil: Indigenous Amazonian leader Raoni Metuktire dies",
+"source": "dw",
+"published": "2026-12-14T21:34:00Z"
+},
+{
+"title": "G20 Summit: Germany's Merz calls out Russia over Ukraine war",
+"source": "dw",
+"published": "2026-12-14T20:58:00Z"
+},
+{
+"title": "ECB presents new euro banknotes",
+"source": "dw",
+"published": "2026-12-14T19:24:00Z"
+},
+{
+"title": "US midterms in charts: Democrats win, Republicans take last two seats",
+"source": "dw",
+"published": "2026-12-14T18:40:00Z"
+},
+{
+"title": "Manuela Schwesig: Can she rebuild Germany's battered SPD?",
+"source": "dw",
+"published": "2026-12-14T17:35:00Z"
+},
+{
+"title": "EU sanctions bar Russia's flag and anthem at sports events",
+"source": "dw",
+"published": "2026-12-14T16:31:00Z"
+},
+{
+"title": "Russia confirms three Christmas and New Year ceasefires in Ukraine",
+"source": "dw",
+"published": "2026-12-14T16:26:00Z"
+},
+{
+"title": "When dialogue takes courage: DW in Tanzania",
+"source": "dw",
+"published": "2026-12-14T15:12:00Z"
+},
+{
+"title": "India's young traders are betting on quick money, big risks",
+"source": "dw",
+"published": "2026-12-14T14:30:00Z"
+},
+{
+"title": "EU targets Iranian unit over French supermarket hacks",
+"source": "dw",
+"published": "2026-12-14T14:24:00Z"
+},
+{
+"title": "Gunmen kill 2 workers conducting polio vaccine campaign in Pakistan",
+"source": "dw",
+"published": "2026-12-14T12:43:00Z"
+},
+{
+"title": "Nigeria records over 15,000 conflict deaths, only Ukraine more",
+"source": "dw",
+"published": "2026-12-14T12:25:00Z"
+},
+{
+"title": "Dozens feared trapped after deadly coal mine explosion in India",
+"source": "dw",
+"published": "2026-12-14T10:06:00Z"
+},
+{
+"title": "UK blames Russia for energy sector cyberattack, sanctions spy unit",
+"source": "dw",
+"published": "2026-12-14T08:50:00Z"
+},
+{
+"title": "Germany news: Merz calls on Xi to help end Ukraine conflict",
+"source": "dw",
+"published": "2026-12-14T07:32:00Z"
+},
+{
+"title": "India news: Modi arrives in Miami for G20",
+"source": "dw",
+"published": "2026-12-14T06:27:00Z"
+},
+{
+"title": "Deadly earthquake jolts northwest China",
+"source": "dw",
+"published": "2026-12-14T06:01:00Z"
+},
+{
+"title": "Why earthlings want new rules to keep companies from cluttering space",
+"source": "dw",
+"published": "2026-12-14T05:38:00Z"
+},
+{
+"title": "How Germany's strict organ donation rules leave patients waiting",
+"source": "dw",
+"published": "2026-12-14T05:25:00Z"
+},
+{
+"title": "Serbian prosecutors probe deadly blast at explosives factory",
+"source": "dw",
+"published": "2026-12-13T19:29:00Z"
+},
+{
+"title": "Germany news: Anti-AfD protests take place nationwide",
+"source": "dw",
+"published": "2026-12-13T08:27:00Z"
+},
+{
+"title": "Friedrich Merz has low expectations for Trump's G20 summit in Miami",
+"source": "dw",
+"published": "2026-12-13T07:25:00Z"
+},
+{
+"title": "Eastern Europe can teach Germany to adapt in times of crisis",
+"source": "dw",
+"published": "2026-12-13T07:24:00Z"
+},
+{
+"title": "HAYI terror group, active in Europe, believed to be linked to Iran",
+"source": "dw",
+"published": "2026-12-13T07:24:00Z"
+},
+{
+"title": "Ukrainian steel town in dire straits as Russia's war grinds on",
+"source": "dw",
+"published": "2026-12-13T06:48:00Z"
+},
+{
+"title": "Serbia: Is the Balkans' arms powerhouse in trouble?",
+"source": "dw",
+"published": "2026-12-12T19:03:00Z"
+},
+{
+"title": "What LGBTQ+, migrant and disability communities fear under AfD",
+"source": "dw",
+"published": "2026-12-12T15:28:00Z"
+},
+{
+"title": "Homeless EU citizens in Germany face deportation push",
+"source": "dw",
+"published": "2026-12-12T14:56:00Z"
+},
+{
+"title": "Catalan separatist Puigdemont lands in Spain as power shifts in Madrid",
+"source": "dw",
+"published": "2026-12-12T09:13:00Z"
+},
+{
+"title": "Nationalist gains in Germany and Spain embolden France's Le Pen and RN",
+"source": "dw",
+"published": "2026-12-12T08:17:00Z"
+},
+{
+"title": "FIFA Women's World Cup draw: USA face Sweden rematch",
+"source": "dw",
+"published": "2026-12-11T18:36:00Z"
+},
+{
+"title": "EU's delayed budget showdown puts Ukraine support in 'limbo'",
+"source": "dw",
+"published": "2026-12-11T16:56:00Z"
+},
+{
+"title": "New AfD state premier shakes Berlin's political establishment",
+"source": "dw",
+"published": "2026-12-11T15:56:00Z"
+},
+{
+"title": "Sindarov wins World Chess Championship",
+"source": "dw",
+"published": "2026-12-11T14:55:00Z"
+},
+{
+"title": "Nazis in video games: What they can teach us about history",
+"source": "dw",
+"published": "2026-12-11T14:04:00Z"
+},
+{
+"title": "Can humans have babies on Mars? Why science isn't ready yet",
+"source": "dw",
+"published": "2026-12-11T06:57:00Z"
+},
+{
+"title": "Ursula von der Leyen rules out third term as EU chief",
+"source": "dw",
+"published": "2026-12-11T04:01:00Z"
+},
+{
+"title": "Jewish voices sound alarm as far-right AfD takes power in German state",
+"source": "dw",
+"published": "2026-12-10T15:11:00Z"
+},
+{
+"title": "Guggenheim Abu Dhabi opens after two decades in the making",
+"source": "dw",
+"published": "2026-12-10T13:41:00Z"
+},
+{
+"title": "Women's football: Study finds 1 in 5 players unpaid for country",
+"source": "dw",
+"published": "2026-12-10T12:23:00Z"
+},
+{
+"title": "How China's WTO membership changed global trade forever",
+"source": "dw",
+"published": "2026-12-10T10:25:00Z"
+},
+{
+"title": "EU reaches key agreement on digital euro",
+"source": "dw",
+"published": "2026-12-10T09:40:00Z"
+},
+{
+"title": "Germany news: Far-right state premier makes Berlin debut",
+"source": "dw",
+"published": "2026-12-10T08:37:00Z"
+},
+{
+"title": "How Russia's war against Ukraine is changing life in Kaliningrad",
+"source": "dw",
+"published": "2026-12-10T05:46:00Z"
+},
+{
+"title": "Azerbaijan opposition leader Karimli sentenced to 17 years in prison",
+"source": "dw",
+"published": "2026-12-09T18:00:00Z"
+},
+{
+"title": "AfD in Saxony-Anhalt: How far-right is the new government?",
+"source": "dw",
+"published": "2026-12-09T16:42:00Z"
+},
+{
+"title": "Turkish Cypriot election result boosts federal camp ahead of UN talks",
+"source": "dw",
+"published": "2026-12-09T15:04:00Z"
+},
+{
+"title": "Bayern Munich reeling as problems pile up",
+"source": "dw",
+"published": "2026-12-09T14:34:00Z"
+},
+{
+"title": "G20 summit: Can it overcome growing geopolitical divisions?",
+"source": "dw",
+"published": "2026-12-09T11:26:00Z"
+},
+{
+"title": "Far-right AfD threatens to cut funding for 'modern-thinking' culture",
+"source": "dw",
+"published": "2026-12-09T09:22:00Z"
+},
+{
+"title": "President Steinmeier's Middle East farewell tour: A focus on diplomacy",
+"source": "dw",
+"published": "2026-12-08T18:16:00Z"
+},
+{
+"title": "Are Russia and North Korea no longer partners?",
+"source": "dw",
+"published": "2026-12-08T15:31:00Z"
+},
+{
+"title": "AfD in charge: What will change in Saxony-Anhalt?",
+"source": "dw",
+"published": "2026-12-08T14:48:00Z"
+},
+{
+"title": "Who owns what? Humboldt Forum explores responsibility issues",
+"source": "dw",
+"published": "2026-12-08T14:41:00Z"
+},
+{
+"title": "Serbia: Muted presidential race after a political earthquake",
+"source": "dw",
+"published": "2026-12-08T14:36:00Z"
+},
+{
+"title": "Ethiopian athlete, 20, dies with husband named as suspect",
+"source": "dw",
+"published": "2026-12-08T12:10:00Z"
+},
+{
+"title": "Germany's AfD becomes first far-right party to lead a state since WWII",
+"source": "dw",
+"published": "2026-12-08T12:07:00Z"
+},
+{
+"title": "Who is Ulrich Siegmund, Germany's first AfD premier?",
+"source": "dw",
+"published": "2026-12-08T11:35:00Z"
+},
+{
+"title": "Soaring prices: Can central banks bring inflation under control?",
+"source": "dw",
+"published": "2026-12-08T10:52:00Z"
+},
+{
+"title": "Ukraine updates: Zelenskyy, Finnish PM host civil defense summit",
+"source": "dw",
+"published": "2026-12-08T09:14:00Z"
+},
+{
+"title": "UK youth social media ban set to start in May",
+"source": "dw",
+"published": "2026-12-08T08:04:00Z"
+},
+{
+"title": "Why Fields Medal winner Peter Scholze refuses to use AI",
+"source": "dw",
+"published": "2026-12-08T07:40:00Z"
+},
+{
+"title": "EXCLUSIVE: Nvidia halts China shipments of AI chips that comply with US export rules, sources say",
+"source": "reuters-gn",
+"published": "2026-12-15T05:17:46Z"
+},
+{
+"title": "EXCLUSIVE: Indonesia weighs fuel price hike of up to 30% as subsidy bill bites, sources say",
+"source": "reuters-gn",
+"published": "2026-12-15T04:46:15Z"
+},
+{
+"title": "Gold prices climb with US inflation data in focus",
+"source": "reuters-gn",
+"published": "2026-12-15T06:44:42Z"
+},
+{
+"title": "China's economy limps towards year-end as trade risks mount",
+"source": "reuters-gn",
+"published": "2026-12-15T03:49:19Z"
+},
+{
+"title": "Oil slips on surplus concerns, even as Saudi Arabia cuts output",
+"source": "reuters-gn",
+"published": "2026-12-15T04:20:05Z"
+},
+{
+"title": "Asia stocks hit 3-week low, Oracle fails to soothe AI worries",
+"source": "reuters-gn",
+"published": "2026-12-15T04:17:46Z"
+},
+{
+"title": "Dollar rallies into slew of central bank meetings",
+"source": "reuters-gn",
+"published": "2026-12-15T06:34:59Z"
+},
+{
+"title": "Boom heard in Riyadh as Saudi coalition says it intercepted Houthi ballistic missile",
+"source": "reuters-gn",
+"published": "2026-12-15T01:35:56Z"
+},
+{
+"title": "China's home prices slide again despite big-city gains",
+"source": "reuters-gn",
+"published": "2026-12-15T03:50:29Z"
+},
+{
+"title": "Rescue teams struggle to reach 50 workers trapped in Indian coal mine",
+"source": "reuters-gn",
+"published": "2026-12-15T06:52:31Z"
+},
+{
+"title": "In rare move, Australia's central bank pares gold reserves as others buy",
+"source": "reuters-gn",
+"published": "2026-12-15T03:08:59Z"
+},
+{
+"title": "US tech CEOs attend Trump G20 dinner but Jensen Huang not attending",
+"source": "reuters-gn",
+"published": "2026-12-15T03:30:45Z"
+},
+{
+"title": "EXCLUSIVE: Japan to delay replacing Aegis destroyers as budget pressures bite, sources say",
+"source": "reuters-gn",
+"published": "2026-12-15T03:24:48Z"
+},
+{
+"title": "North Korea to revise nuclear buildup plans, names Japan as target",
+"source": "reuters-gn",
+"published": "2026-12-15T04:06:40Z"
+},
+{
+"title": "Anthropic signs 15-year lease for another Australian data centre in $1.9 billion deal",
+"source": "reuters-gn",
+"published": "2026-12-15T06:16:17Z"
+},
+{
+"title": "Europe's market rally faces a 2027 stress test",
+"source": "reuters-gn",
+"published": "2026-12-15T05:54:26Z"
+},
+{
+"title": "Trump approval holds near career low, Americans see a divided nation, Reuters/Ipsos poll finds",
+"source": "reuters-gn",
+"published": "2026-12-14T22:26:34Z"
+},
+{
+"title": "US and India sign trade deal",
+"source": "reuters-gn",
+"published": "2026-12-14T22:44:15Z"
+},
+{
+"title": "US delivers parting shot to UN chief Guterres",
+"source": "reuters-gn",
+"published": "2026-12-15T00:07:54Z"
+},
+{
+"title": "EXCLUSIVE: Nscale explored Ionic Digital merger in recent days as financial pressures mounted, sources say",
+"source": "reuters-gn",
+"published": "2026-12-14T23:36:33Z"
+},
+{
+"title": "Oracle's contracted backlog falls despite $42 billion in new deals",
+"source": "reuters-gn",
+"published": "2026-12-15T00:40:25Z"
+},
+{
+"title": "Cloudflare signs $8.6 billion AI deal, raises revenue forecasts",
+"source": "reuters-gn",
+"published": "2026-12-14T22:31:53Z"
+},
+{
+"title": "Trump says Turkey made a deal to get rid of Russian S-400 missile defenses",
+"source": "reuters-gn",
+"published": "2026-12-15T04:34:07Z"
+},
+{
+"title": "Trump, Vietnamese President Lam sign trade document at G20 summit",
+"source": "reuters-gn",
+"published": "2026-12-15T03:26:28Z"
+},
+{
+"title": "US judge dismisses Trump DOJ's latest prosecution of ex-FBI chief Comey",
+"source": "reuters-gn",
+"published": "2026-12-15T00:08:23Z"
+},
+{
+"title": "Chipotle to remove nonstick cooking surface after online backlash",
+"source": "reuters-gn",
+"published": "2026-12-14T21:19:37Z"
+},
+{
+"title": "Gold, golf and a grilling for Putin: Takeaways from Trump's G20 summit in Florida",
+"source": "reuters-gn",
+"published": "2026-12-15T02:01:04Z"
+},
+{
+"title": "Congress approves legislation to lift US ban on supersonic airplanes",
+"source": "reuters-gn",
+"published": "2026-12-14T23:07:34Z"
+},
+{
+"title": "US states sue to block new federal rule governing prediction markets",
+"source": "reuters-gn",
+"published": "2026-12-14T23:41:16Z"
+},
+{
+"title": "Florida joins states investigating Meta's Muse AI agent over privacy concerns",
+"source": "reuters-gn",
+"published": "2026-12-14T23:10:00Z"
+},
+{
+"title": "Iran issues orders aimed at breaking the US naval blockade, top security official says",
+"source": "reuters-gn",
+"published": "2026-12-14T20:17:43Z"
+},
+{
+"title": "Warren Buffett leaves money for family, longtime Berkshire employees at HQ, AP reports",
+"source": "reuters-gn",
+"published": "2026-12-14T22:35:22Z"
+},
+{
+"title": "Raoni, Amazon rainforest defender and Indigenous chief, dies after cancer battle",
+"source": "reuters-gn",
+"published": "2026-12-14T23:53:20Z"
+},
+{
+"title": "Rupee hits two-week high on US-India trade deal, boost for flows in focus",
+"source": "reuters-gn",
+"published": "2026-12-15T04:31:12Z"
+},
+{
+"title": "Jefferies cuts 2027 S&P 500 target as market risks mount",
+"source": "reuters-gn",
+"published": "2026-12-15T06:30:09Z"
+},
+{
+"title": "Apple delays some AI smartwatch features over privacy concerns, Bloomberg News reports",
+"source": "reuters-gn",
+"published": "2026-12-14T22:09:33Z"
+},
+{
+"title": "Trump administration gives re-hire priority to former federal workers in settlement",
+"source": "reuters-gn",
+"published": "2026-12-14T20:43:29Z"
+},
+{
+"title": "Putin says Russia is ready to work with Ukraine, US and Europe on peace settlement",
+"source": "reuters-gn",
+"published": "2026-12-14T19:26:45Z"
+},
+{
+"title": "Xi, Trump split on tariffs ahead of trade talks at G20 summit",
+"source": "reuters-gn",
+"published": "2026-12-14T19:19:28Z"
+},
+{
+"title": "US asks secretive terrorism court to deport Iraqi man accused of al Qaeda ties",
+"source": "reuters-gn",
+"published": "2026-12-15T00:15:44Z"
+},
+{
+"title": "Indian shares erase early gains as investors assess US trade deal",
+"source": "reuters-gn",
+"published": "2026-12-15T04:53:17Z"
+},
+{
+"title": "US judge blocks Trump administration's election, immigration conditions on counterterrorism grants",
+"source": "reuters-gn",
+"published": "2026-12-15T03:06:19Z"
+},
+{
+"title": "Eight states sue Trump administration over deal to cancel offshore wind lease",
+"source": "reuters-gn",
+"published": "2026-12-14T21:35:50Z"
+},
+{
+"title": "Colombia cuts spending amid widening deficit, severs ties with Cuba and Nicaragua",
+"source": "reuters-gn",
+"published": "2026-12-15T02:52:23Z"
+},
+{
+"title": "Teen pleads not guilty to murder of Chinese immigrant in New York",
+"source": "reuters-gn",
+"published": "2026-12-15T05:22:23Z"
+},
+{
+"title": "Trump says US working on deal to send oil to China",
+"source": "reuters-gn",
+"published": "2026-12-14T19:33:59Z"
+},
+{
+"title": "Trump says he will sign trade deal with India at G20",
+"source": "reuters-gn",
+"published": "2026-12-14T19:44:20Z"
+},
+{
+"title": "WHO prequalifies Novo Nordisk's injectable semaglutide for type 2 diabetes",
+"source": "reuters-gn",
+"published": "2026-12-14T23:36:38Z"
+},
+{
+"title": "US, Mexico will not sign trade pact at G20, Sheinbaum says",
+"source": "reuters-gn",
+"published": "2026-12-14T20:26:18Z"
+},
+{
+"title": "UK's competition watchdog orders Meta to allow rival AI agents to operate on WhatsApp",
+"source": "reuters-gn",
+"published": "2026-12-15T05:17:43Z"
+},
+{
+"title": "New York becomes second US city to ban personalized pricing",
+"source": "reuters-gn",
+"published": "2026-12-14T21:00:39Z"
+},
+{
+"title": "Google launches Gemini AI assistant to handle emails and errands",
+"source": "reuters-gn",
+"published": "2026-12-14T18:13:09Z"
+},
+{
+"title": "Top Vatican cardinal holds call with Iranian president, urges dialogue for peace",
+"source": "reuters-gn",
+"published": "2026-12-14T20:37:41Z"
+},
+{
+"title": "COMMENTARY: Trading Day: AI gloom thickens",
+"source": "reuters-gn",
+"published": "2026-12-14T22:06:33Z"
+},
+{
+"title": "India-US agree to trade deal, targeting $500 bln trade by 2030",
+"source": "reuters-gn",
+"published": "2026-12-15T07:17:21Z"
+},
+{
+"title": "Apollo's \u00a35.7 billion easyJet bid set to win easy EU antitrust nod, European Commission filing indicates",
+"source": "reuters-gn",
+"published": "2026-12-14T17:53:48Z"
+},
+{
+"title": "A Saturday night warning fuels Burnham's global AI push",
+"source": "reuters-gn",
+"published": "2026-12-14T20:27:48Z"
+},
+{
+"title": "US Supreme Court leaves intact rulings allowing Ten Commandments in schools",
+"source": "reuters-gn",
+"published": "2026-12-15T04:52:20Z"
+},
+{
+"title": "Stellantis plans winter factory cuts to reduce inventory glut",
+"source": "reuters-gn",
+"published": "2026-12-14T18:31:08Z"
+},
+{
+"title": "EU states agree on new sanctions against Russia, target Moscow's answer to Starlink",
+"source": "reuters-gn",
+"published": "2026-12-14T17:49:38Z"
+},
+{
+"title": "Morocco names first ambassador to Israel, Eisenkot hails move",
+"source": "reuters-gn",
+"published": "2026-12-14T21:33:16Z"
+},
+{
+"title": "Law firm Kirkland says some files accessed in cyber breach",
+"source": "reuters-gn",
+"published": "2026-12-14T17:34:43Z"
+},
+{
+"title": "Top Massachusetts court bars Kalshi from allowing sports bets on prediction market",
+"source": "reuters-gn",
+"published": "2026-12-14T17:49:53Z"
+},
+{
+"title": "SK Hynix to build semiconductor facility in Japan, Nikkei reports",
+"source": "reuters-gn",
+"published": "2026-12-14T23:47:59Z"
+},
+{
+"title": "US senator probes if firms made White House ballroom donations for favorable treatment",
+"source": "reuters-gn",
+"published": "2026-12-14T19:08:27Z"
+},
+{
+"title": "Mexican influencer shot on livestream in latest attack on content creators",
+"source": "reuters-gn",
+"published": "2026-12-14T19:35:43Z"
+},
+{
+"title": "Texas gave Musk's companies $1.9 billion. Democrats have questions",
+"source": "reuters-gn",
+"published": "2026-12-14T17:50:13Z"
+},
+{
+"title": "US Supreme Court turns down Apple Watch import ban case",
+"source": "reuters-gn",
+"published": "2026-12-14T17:01:02Z"
+},
+{
+"title": "Trump Media shareholders approve fusion energy merger, sources say",
+"source": "reuters-gn",
+"published": "2026-12-14T18:48:48Z"
+},
+{
+"title": "UK, said to oppose UAE diplomat for top UN job, says it will push stance at G20",
+"source": "reuters-gn",
+"published": "2026-12-14T18:04:54Z"
+},
+{
+"title": "Fed's Cook not under DOJ investigation, White House economic adviser says",
+"source": "reuters-gn",
+"published": "2026-12-14T17:49:43Z"
+},
+{
+"title": "With markets reeling and investors in limbo over Nvidia, uncertainty shrouds AI buildout",
+"source": "reuters-gn",
+"published": "2026-12-14T17:11:03Z"
+},
+{
+"title": "Multinational operation disrupts Akira ransomware group, police say",
+"source": "reuters-gn",
+"published": "2026-12-14T21:05:15Z"
+},
+{
+"title": "Serbian explosives plant blast threatens already tight European TNT supply",
+"source": "reuters-gn",
+"published": "2026-12-14T17:11:20Z"
+},
+{
+"title": "Israeli military says it struck Hezbollah infrastructure in eastern Lebanon",
+"source": "reuters-gn",
+"published": "2026-12-14T23:17:31Z"
+},
+{
+"title": "EXCLUSIVE: US space, energy and patent agencies hit by new AI hacking wave, data shows",
+"source": "reuters-gn",
+"published": "2026-12-15T03:26:39Z"
+},
+{
+"title": "Trump White House plots to run out clock on Democratic investigations, sources say",
+"source": "reuters-gn",
+"published": "2026-12-14T22:43:06Z"
+},
+{
+"title": "Two law schools in Trump strongholds bear brunt of accreditation crackdown",
+"source": "reuters-gn",
+"published": "2026-12-14T18:33:23Z"
+},
+{
+"title": "Wall Street indexes fall 1% as AI concerns persist",
+"source": "reuters-gn",
+"published": "2026-12-15T00:41:15Z"
+},
+{
+"title": "Apollo's Athene reveals data breach as AI-fuelled hacks surge",
+"source": "reuters-gn",
+"published": "2026-12-14T21:03:56Z"
+},
+{
+"title": "EXCLUSIVE: India warns Walmart unit Myntra, Tiger Global of penalties in e-commerce probe",
+"source": "reuters-gn",
+"published": "2026-12-14T12:31:32Z"
+},
+{
+"title": "Russia says it will observe Ukraine ceasefire for Western Christmas on December 24-25",
+"source": "reuters-gn",
+"published": "2026-12-14T21:58:22Z"
+},
+{
+"title": "Desperate for electricity, Venezuelans hope barges will ease power cuts",
+"source": "reuters-gn",
+"published": "2026-12-14T21:03:46Z"
+},
+{
+"title": "Mapping the Market: Bitcoin on the verge of bigger losses",
+"source": "reuters-gn",
+"published": "2026-12-14T11:05:49Z"
+},
+{
+"title": "Israel's new government launches inquiry into October 7 security lapses",
+"source": "reuters-gn",
+"published": "2026-12-14T13:20:08Z"
+},
+{
+"title": "Britain's Monzo Bank valued at $9.4 billion in latest fundraising",
+"source": "reuters-gn",
+"published": "2026-12-14T13:17:18Z"
+},
+{
+"title": "Deliberate or accidental? Serbian officials probe devastating munitions factory blast",
+"source": "reuters-gn",
+"published": "2026-12-14T15:54:48Z"
+},
+{
+"title": "Tanker carrying Russian diesel, redirected from US, to discharge in Brazil, port data shows",
+"source": "reuters-gn",
+"published": "2026-12-14T20:18:54Z"
+},
+{
+"title": "Anthropic rises as bullish Wall St calls help offset lockup expiry concerns",
+"source": "reuters-gn",
+"published": "2026-12-14T15:21:20Z"
+},
+{
+"title": "Russia to start fining Russian Telegram, YouTube advertisers in January",
+"source": "reuters-gn",
+"published": "2026-12-14T14:53:50Z"
+},
+{
+"title": "Birds, rivers to feature on new euro banknotes after makeover",
+"source": "reuters-gn",
+"published": "2026-12-14T23:32:05Z"
+},
+{
+"title": "Five tankers ablaze in Strait of Hormuz, Iran says, blaming mines",
+"source": "reuters-gn",
+"published": "2026-12-14T16:30:59Z"
+},
+{
+"title": "EU sanctions on Russian athletes deepen crisis in international sport",
+"source": "reuters-gn",
+"published": "2026-12-14T14:11:32Z"
+},
+{
+"title": "EU countries politically agree on 22nd package of Russia sanctions, diplomats say",
+"source": "reuters-gn",
+"published": "2026-12-14T08:50:32Z"
+},
+{
+"title": "Nvidia invests $24 million in AI infrastructure unit of India's L&T",
+"source": "reuters-gn",
+"published": "2026-12-14T16:02:06Z"
+},
+{
+"title": "EXCLUSIVE: Equatorial Guinea arrests hotel workers who bought bread for Trump deportees, lawyers say",
+"source": "reuters-gn",
+"published": "2026-12-14T16:13:43Z"
+},
+{
+"title": "Nvidia offers Amazon up to a year to pay for AI chips, FT reports",
+"source": "reuters-gn",
+"published": "2026-12-15T05:15:15Z"
+},
+{
+"title": "China's H3C plans $1 billion Nvidia product purchase-credit guarantee, down from $2 billion",
+"source": "reuters-gn",
+"published": "2026-12-14T12:38:11Z"
+},
+{
+"title": "EXCLUSIVE: Myanmar's military-backed government prepares new peace plan to engage rebels",
+"source": "reuters-gn",
+"published": "2026-12-14T08:44:23Z"
+},
+{
+"title": "Departing UN chief to AP: Deepening division of major powers is the greatest obstacle to peace",
+"source": "ap-gn",
+"published": "2026-12-14T20:27:00Z"
+},
+{
+"title": "G20 summit opens with leaders split on AI governance, trade and Ukraine",
+"source": "ap-gn",
+"published": "2026-12-15T04:43:00Z"
+},
+{
+"title": "Israel's new government approves powerful state inquiry into failures around the Oct. 7 attack",
+"source": "ap-gn",
+"published": "2026-12-14T22:11:00Z"
+},
+{
+"title": "S&P 500 drops 1.2% after an early gain for US stocks quickly evaporates",
+"source": "ap-gn",
+"published": "2026-12-14T21:44:00Z"
+},
+{
+"title": "Olympic figure skating champion Alysa Liu is voted AP Female Athlete of the Year",
+"source": "ap-gn",
+"published": "2026-12-14T15:31:00Z"
+},
+{
+"title": "Fever will start over with a clean slate after announcing the firing of coach Stephanie White",
+"source": "ap-gn",
+"published": "2026-12-14T22:20:00Z"
+},
+{
+"title": "AP photos reveal felled trees, oceans at risk and invasive species marked by climate tragedy in 2026",
+"source": "ap-gn",
+"published": "2026-12-14T12:00:00Z"
+},
+{
+"title": "EU slaps sanctions on Iranian state actors linked to cyberattacks on supermarkets",
+"source": "ap-gn",
+"published": "2026-12-14T11:52:00Z"
+},
+{
+"title": "Former Canadian Prime Minister Paul Martin dies at 88, his sons say",
+"source": "ap-gn",
+"published": "2026-12-14T17:31:00Z"
+},
+{
+"title": "Bank of Japan finds in \u2018tankan\u2019 report that businesses are optimistic about the economy",
+"source": "ap-gn",
+"published": "2026-12-14T10:03:00Z"
+},
+{
+"title": "Citation thrown out against Oklahoma woman shocked 3 times by Taser in traffic stop",
+"source": "ap-gn",
+"published": "2026-12-14T23:46:00Z"
+},
+{
+"title": "Festive kayakers light up Copenhagen canals for annual St. Lucia parade",
+"source": "ap-gn",
+"published": "2026-12-14T09:59:00Z"
+},
+{
+"title": "Social media influencer killed during livestream in Mexico",
+"source": "ap-gn",
+"published": "2026-12-14T21:12:00Z"
+},
+{
+"title": "How major US stock indexes fared Monday 12/14/2026",
+"source": "ap-gn",
+"published": "2026-12-14T21:22:00Z"
+},
+{
+"title": "California Supreme Court indicates governor is 1 vote short in bid to commute death sentences",
+"source": "ap-gn",
+"published": "2026-12-15T02:46:00Z"
+},
+{
+"title": "Billionaire Warren Buffett leaves money for his family and all the longtime employees at his HQ",
+"source": "ap-gn",
+"published": "2026-12-15T03:19:00Z"
+},
+{
+"title": "Judge dismisses classified leak case against ex-FBI Director James Comey",
+"source": "ap-gn",
+"published": "2026-12-15T00:31:00Z"
+},
+{
+"title": "The need for AI guardrails brings some early consensus among world leaders at the G20 summit",
+"source": "ap-gn",
+"published": "2026-12-14T19:25:00Z"
+},
+{
+"title": "Documents show Vietnamese authorities have approved plans for a $920 million Trump Tower in Hanoi",
+"source": "ap-gn",
+"published": "2026-12-14T13:32:00Z"
+},
+{
+"title": "Gunmen kill 2 Pakistani health workers during polio vaccination campaign",
+"source": "ap-gn",
+"published": "2026-12-14T11:13:00Z"
+},
+{
+"title": "British MPs ask home secretary to review Prince Harry\u2019s police protection denial",
+"source": "ap-gn",
+"published": "2026-12-14T13:37:00Z"
+},
+{
+"title": "A damaged Frank Lloyd Wright home to debut publicly after major restorations",
+"source": "ap-gn",
+"published": "2026-12-14T20:19:00Z"
+},
+{
+"title": "Kivu Fashion Week brings calls for peace and Ebola awareness to the runway in eastern Congo",
+"source": "ap-gn",
+"published": "2026-12-14T10:54:00Z"
+},
+{
+"title": "Despite Trump\u2019s move, law schools predict American Bar Association will keep accrediting",
+"source": "ap-gn",
+"published": "2026-12-14T13:44:00Z"
+},
+{
+"title": "A 17-year-old charged in Brooklyn subway killing should be tried as an adult, judge says",
+"source": "ap-gn",
+"published": "2026-12-14T23:24:00Z"
+},
+{
+"title": "Mexico and the US fail to strike a trade deal as G20 summit kicks off, Mexican president says",
+"source": "ap-gn",
+"published": "2026-12-14T18:30:00Z"
+},
+{
+"title": "ACC puts record 7 players on AP All-America 1st team; Heisman winner Jeremiah Smith unanimous pick",
+"source": "ap-gn",
+"published": "2026-12-14T17:00:00Z"
+},
+{
+"title": "Putin tells the G20 that Russia is open to peace with Ukraine, but European leaders hit back hard",
+"source": "ap-gn",
+"published": "2026-12-14T22:27:00Z"
+},
+{
+"title": "Josh Allen and the Bills overcome 17-point deficit to beat the Packers 40-37",
+"source": "ap-gn",
+"published": "2026-12-14T12:18:00Z"
+},
+{
+"title": "Storm system brings rain, wind and higher temperatures along the East Coast",
+"source": "ap-gn",
+"published": "2026-12-15T02:52:00Z"
+},
+{
+"title": "Study inspired by \u2018This is Spinal Tap\u2019 finds drummers don\u2019t die at a higher rate",
+"source": "ap-gn",
+"published": "2026-12-14T23:45:00Z"
+},
+{
+"title": "San Francisco police are investigating a fatal shooting by an off-duty border patrol officer",
+"source": "ap-gn",
+"published": "2026-12-14T22:29:00Z"
+},
+{
+"title": "These are Americans\u2019 top priorities for the government in 2027, according to a new AP-NORC poll",
+"source": "ap-gn",
+"published": "2026-12-14T13:35:00Z"
+},
+{
+"title": "EU targets Russian sports teams and tightens visa rules with sweeping new sanctions package",
+"source": "ap-gn",
+"published": "2026-12-14T16:02:00Z"
+},
+{
+"title": "Iran\u2019s foreign minister meets with his Sahel counterparts as Tehran seeks to strengthen ties",
+"source": "ap-gn",
+"published": "2026-12-14T19:29:00Z"
+},
+{
+"title": "Champions League winner PSG had more than 800M euros in revenue last season",
+"source": "ap-gn",
+"published": "2026-12-14T17:03:00Z"
+},
+{
+"title": "Melania Trump and IAEA unite to teach students worldwide about peaceful uses for nuclear technology",
+"source": "ap-gn",
+"published": "2026-12-14T20:42:00Z"
+},
+{
+"title": "US, Vietnam sign trade deal that includes Boeing planes and end to nearly all tariffs on US goods",
+"source": "ap-gn",
+"published": "2026-12-15T02:00:00Z"
+},
+{
+"title": "British leader says Russia was behind a cyberattack on the UK energy sector in June",
+"source": "ap-gn",
+"published": "2026-12-14T18:37:00Z"
+},
+{
+"title": "Donors are pulling millions from charitable funds that froze Southern Poverty Law Center gifts",
+"source": "ap-gn",
+"published": "2026-12-14T23:01:00Z"
+},
+{
+"title": "Hackers exploited Microsoft flaw to target federal, state and local agencies, security firms say",
+"source": "ap-gn",
+"published": "2026-12-14T23:25:00Z"
+},
+{
+"title": "Supreme Court leaves in place laws in 2 states requiring Ten Commandments in public schools",
+"source": "ap-gn",
+"published": "2026-12-14T22:28:00Z"
+},
+{
+"title": "Judge again orders Trump administration to remove immigration enforcement rules from FEMA grants",
+"source": "ap-gn",
+"published": "2026-12-15T02:38:00Z"
+},
+{
+"title": "White House says there is no active criminal investigation of the Fed's Lisa Cook on day of hearing",
+"source": "ap-gn",
+"published": "2026-12-14T18:44:00Z"
+},
+{
+"title": "Russia announces 3 holiday ceasefires in Ukraine, warning it will respond if Kyiv fights on",
+"source": "ap-gn",
+"published": "2026-12-14T18:55:00Z"
+},
+{
+"title": "Associated Press News: Breaking News | Latest News Today",
+"source": "ap-gn",
+"published": "2026-12-15T06:30:36Z"
+},
+{
+"title": "NBA Scores & Daily News | NBA Stats, Scores & News Today",
+"source": "ap-gn",
+"published": "2026-12-14T22:22:47Z"
+},
+{
+"title": "Benjamin Netanyahu",
+"source": "ap-gn",
+"published": "2026-12-15T05:45:02Z"
+},
+{
+"title": "France",
+"source": "ap-gn",
+"published": "2026-12-14T17:02:55Z"
+},
+{
+"title": "Amazon leader Raoni Metuktire, a fierce defender of Indigenous lands, dies at 94",
+"source": "ap-gn",
+"published": "2026-12-15T00:07:00Z"
+},
+{
+"title": "The Saudi crown prince is missing the G20 in Florida as Houthi attacks hurt the kingdom's economy",
+"source": "ap-gn",
+"published": "2026-12-14T17:30:00Z"
+},
+{
+"title": "What to Stream: \u2018Coyote vs. Acme,\u2019 Jingle Ball, \u2018Frisco King\u2019",
+"source": "ap-gn",
+"published": "2026-12-14T22:16:11Z"
+},
+{
+"title": "Democratic socialist Nithya Raman sworn in as Los Angeles mayor",
+"source": "ap-gn",
+"published": "2026-12-14T10:46:00Z"
+},
+{
+"title": "Afghanistan's Taliban authorities ban women health workers from the polio vaccination campaign",
+"source": "ap-gn",
+"published": "2026-12-14T15:20:00Z"
+},
+{
+"title": "ICE officers testify Bay Area detentions were greenlighted with heart emoji not arrest order",
+"source": "ap-gn",
+"published": "2026-12-15T01:26:00Z"
+},
+{
+"title": "Iran claims a drone attack on a Kuwaiti air base used by the US military",
+"source": "ap-gn",
+"published": "2026-12-14T07:46:00Z"
+},
+{
+"title": "A marathon trip to Ikea is no longer a joke. London store hosts first-ever race",
+"source": "ap-gn",
+"published": "2026-12-14T23:35:00Z"
+},
+{
+"title": "Iran says it's behind a drone attack on air base in Kuwait used by US forces, and other Mideast news",
+"source": "ap-gn",
+"published": "2026-12-14T22:54:00Z"
+},
+{
+"title": "Chiefs\u2019 Mahomes has 3 turnovers, deals with hamstring injury in 30-20 loss",
+"source": "ap-gn",
+"published": "2026-12-14T11:26:45Z"
+},
+{
+"title": "Japan\u2019s defense chief opens probe into army officer\u2019s death after suspected hazing",
+"source": "ap-gn",
+"published": "2026-12-14T17:34:00Z"
+},
+{
+"title": "Ohio reports first measles death in decades, in Wayne County",
+"source": "ap-gn",
+"published": "2026-12-14T15:01:00Z"
+},
+{
+"title": "China\u2019s trade surplus is on track for a record year as November exports soar",
+"source": "ap-gn",
+"published": "2026-12-14T16:01:57Z"
+},
+{
+"title": "What to know about Israel\u2019s newly launched commission of inquiry into the Oct. 7 attack",
+"source": "ap-gn",
+"published": "2026-12-14T23:04:00Z"
+},
+{
+"title": "The deadly blast in Serbia follows fires and other incidents at European defense sites",
+"source": "ap-gn",
+"published": "2026-12-14T11:23:00Z"
+},
+{
+"title": "Colombia seeks to extradite suspects to US over alleged plot to kill president",
+"source": "ap-gn",
+"published": "2026-12-15T02:35:00Z"
+},
+{
+"title": "Gunmen kill at least 14 in attack in southwestern Colombia",
+"source": "ap-gn",
+"published": "2026-12-14T20:43:00Z"
+},
+{
+"title": "Illinois grabs No. 1 in AP Top 25 for 1st time since '04-05, No. 5 LSU has best ranking in 20 years",
+"source": "ap-gn",
+"published": "2026-12-14T18:52:00Z"
+},
+{
+"title": "Measles cases in Kosovo record high as officials blame misinformation for vaccine hesitancy",
+"source": "ap-gn",
+"published": "2026-12-14T16:18:48Z"
+},
+{
+"title": "NFL is investigating leaguewide disruption in coaches\u2019 headset communications, AP source says",
+"source": "ap-gn",
+"published": "2026-12-14T21:15:00Z"
+},
+{
+"title": "From backyards to rooftops, South Africans embrace urban farms to fight hunger and earn money",
+"source": "ap-gn",
+"published": "2026-12-15T02:00:00Z"
+},
+{
+"title": "Jaxon Smith-Njigba catches 3 of Sam Darnold's 5 TD passes as Seahawks rout Giants 38-10",
+"source": "ap-gn",
+"published": "2026-12-14T20:29:16Z"
+},
+{
+"title": "Residents venture into homes as small detonations hinder access to Serbia factory blast site",
+"source": "ap-gn",
+"published": "2026-12-14T18:48:00Z"
+},
+{
+"title": "With hundreds of thousands of immigrant detainees, federal officials look to private prison industry",
+"source": "ap-gn",
+"published": "2026-12-15T05:05:00Z"
+},
+{
+"title": "24 young men die in South Africa\u2019s initiation activities including botched circumcisions",
+"source": "ap-gn",
+"published": "2026-12-14T13:30:00Z"
+},
+{
+"title": "Tickets to see Leonardo\u2019s \u2018Last Supper\u2019 will be easier to get and pricier",
+"source": "ap-gn",
+"published": "2026-12-14T18:23:00Z"
+},
+{
+"title": "Trump\u2019s media firm shifts focus again, this time to nuclear fusion, after huge drop in stock",
+"source": "ap-gn",
+"published": "2026-12-14T23:27:00Z"
+},
+{
+"title": "BP agrees to sell its North Sea operations for $3.6 billion",
+"source": "ap-gn",
+"published": "2026-12-14T11:14:00Z"
+},
+{
+"title": "India coal mine explosion kills 2 people and leaves at least 53 workers trapped",
+"source": "ap-gn",
+"published": "2026-12-14T08:24:00Z"
+},
+{
+"title": "Las Vegas\u2019 big gamble: Can it support teams in every major sport?",
+"source": "ap-gn",
+"published": "2026-12-14T15:54:00Z"
+},
+{
+"title": "Venezuela releases some prisoners after Rodr\u00edguez announces pardons for more than 1,000 people",
+"source": "ap-gn",
+"published": "2026-12-15T01:58:28Z"
+},
+{
+"title": "The top photos of the day by AP\u2019s photojournalists",
+"source": "ap-gn",
+"published": "2026-12-14T19:20:00Z"
+},
+{
+"title": "People displaced by deadly earthquake in northwest China face freezing temperatures",
+"source": "ap-gn",
+"published": "2026-12-15T06:06:00Z"
+},
+{
+"title": "Cyberattack leaves shelves empty and halts online shopping at Australia's Woolworths grocery stores",
+"source": "ap-gn",
+"published": "2026-12-15T05:31:00Z"
+},
+{
+"title": "Trump will press G20 leaders for more energy production and make a brighter pitch for AI",
+"source": "ap-gn",
+"published": "2026-12-15T05:01:00Z"
+},
+{
+"title": "One Extraordinary Photo: Keeping Tradition Alive",
+"source": "ap-gn",
+"published": "2026-12-14T17:12:00Z"
+},
+{
+"title": "Japanese court hands \u2018Luffy\u2019 robbery ringleader a death sentence",
+"source": "ap-gn",
+"published": "2026-12-14T16:27:00Z"
+},
+{
+"title": "Kourabiedes cookies buried in powered sugar are a Greek Christmas staple",
+"source": "ap-gn",
+"published": "2026-12-14T15:00:34Z"
+},
+{
+"title": "Raffensperger, who stood up to Trump after 2020 election, will work to recruit conservative leaders",
+"source": "ap-gn",
+"published": "2026-12-14T18:44:00Z"
+},
+{
+"title": "Europe\u2019s birds are featured on redesigned euro banknotes",
+"source": "ap-gn",
+"published": "2026-12-14T22:23:00Z"
+},
+{
+"title": "Senate sends foster care bill backed by Melania Trump to the president",
+"source": "ap-gn",
+"published": "2026-12-15T02:36:00Z"
+},
+{
+"title": "Think 'Barbenheimer' was big? 'Dunesday' may produce the biggest moviegoing weekend ever",
+"source": "ap-gn",
+"published": "2026-12-14T18:17:00Z"
+},
+{
+"title": "US seeks to deport Iraqi man accused of leading attacks on US forces during war there",
+"source": "ap-gn",
+"published": "2026-12-14T20:26:44Z"
+},
+{
+"title": "A Japanese man who was jailed by China for spying arrives home after serving his sentence",
+"source": "ap-gn",
+"published": "2026-12-14T08:46:00Z"
+},
+{
+"title": "Syrian seafarers are being killed in Black Sea drone attacks off the coast of Ukraine\u2019s neighbors",
+"source": "ap-gn",
+"published": "2026-12-15T05:01:00Z"
+},
+{
+"title": "North Korea to take \u2018decisive\u2019 steps toward bolstering its nuclear forces at upcoming meeting",
+"source": "ap-gn",
+"published": "2026-12-15T01:06:00Z"
+},
+{
+"title": "Ferrari team principal Fred Vasseur quits after season with tension between Hamilton and Leclerc",
+"source": "ap-gn",
+"published": "2026-12-14T13:26:00Z"
+},
+{
+"title": "Lions safety Chuck Clark suspended for 1 game without pay after being ejected against Titans",
+"source": "ap-gn",
+"published": "2026-12-14T21:29:00Z"
+},
+{
+"title": "Notre Dame up to No. 5 and Kentucky 6th in women\u2019s AP Top 25 as UConn slides to No. 11",
+"source": "ap-gn",
+"published": "2026-12-14T17:00:00Z"
+},
+{
+"title": "On the runway and backstage at Congo\u2019s Kivu Fashion Week, in photos",
+"source": "ap-gn",
+"published": "2026-12-14T08:41:00Z"
+},
+{
+"title": "Disagreements on Ukraine on display as world leaders meet at Trump resort",
+"source": "gn-world",
+"published": "2026-12-15T07:32:21Z"
+},
+{
+"title": "Israel launches Oct. 7 inquiry after years of Netanyahu resistance",
+"source": "gn-world",
+"published": "2026-12-14T23:45:28Z"
+},
+{
+"title": "Sabotage or no, the explosion in Serbia is all about Russia",
+"source": "gn-world",
+"published": "2026-12-14T23:00:36Z"
+},
+{
+"title": "Strong earthquake in northwest China kills at least 62 as rescuers search in freezing temperatures",
+"source": "gn-world",
+"published": "2026-12-14T11:56:00Z"
+},
+{
+"title": "Raoni Metuktire, Indigenous leader who campaigned to save the Amazon, dies",
+"source": "gn-world",
+"published": "2026-12-15T04:57:02Z"
+},
+{
+"title": "Manhunt underway for partner of convicted murderer who escaped prison in her daughter's clothes",
+"source": "gn-world",
+"published": "2026-12-14T18:03:47Z"
+},
+{
+"title": "Denmark and Italy clash over visa ban for Russian tourists",
+"source": "gn-world",
+"published": "2026-12-14T15:53:26Z"
+},
+{
+"title": "World leaders warn of AI-driven catastrophe within months, possibly weeks",
+"source": "gn-world",
+"published": "2026-12-14T20:05:00Z"
+},
+{
+"title": "Netanyahu-era Gaza Board of Peace commitments to be honored by Gadi Eisenkot government",
+"source": "gn-world",
+"published": "2026-12-14T21:23:10Z"
+},
+{
+"title": "FBI busts criminal group it alleges launched cyberattacks on US schools, hospitals and banks",
+"source": "gn-world",
+"published": "2026-12-14T16:59:06Z"
+},
+{
+"title": "Iran says 3 US oil tankers hit naval mines in \u2018costly night\u2019 for US forces",
+"source": "gn-world",
+"published": "2026-12-13T13:51:25Z"
+},
+{
+"title": "Canada clinches India trade deal with farm tariff concessions, investment pledges",
+"source": "gn-world",
+"published": "2026-12-13T07:50:02Z"
+},
+{
+"title": "EU adopts sanctions against Iran over French supermarket cyber attack",
+"source": "gn-world",
+"published": "2026-12-14T12:29:59Z"
+},
+{
+"title": "Why Germany shouldn\u2019t panic about the AfD The nation has far bigger problems",
+"source": "gn-world",
+"published": "2026-12-14T01:02:39Z"
+},
+{
+"title": "Inflaming the streets in a desperate bid to regain power, Netanyahu risks Israel\u2019s third civil war",
+"source": "gn-world",
+"published": "2026-12-14T09:27:00Z"
+},
+{
+"title": "Pope Leo XIV names his first 7 cardinals, including the archbishop of New York",
+"source": "gn-world",
+"published": "2026-12-13T19:58:35Z"
+},
+{
+"title": "Caregiver sings as she pockets dementia patient\u2019s cash, then panics when she spots camera",
+"source": "gn-world",
+"published": "2026-12-15T00:25:07Z"
+},
+{
+"title": "Japan crime boss sentenced to death for directing \"Luffy\" robberies while detained",
+"source": "gn-world",
+"published": "2026-12-15T02:53:11Z"
+},
+{
+"title": "Teams race to rescue at least 50 trapped miners after India coalmine blast",
+"source": "gn-world",
+"published": "2026-12-15T01:13:00Z"
+},
+{
+"title": "David who? Little-known French conservative Lisnard gains momentum in presidential race",
+"source": "gn-world",
+"published": "2026-12-14T05:00:00Z"
+},
+{
+"title": "Why Muhammad Bin Salman is nowhere to be seen",
+"source": "gn-world",
+"published": "2026-12-14T18:53:40Z"
+},
+{
+"title": "What Is the G20?",
+"source": "gn-world",
+"published": "2026-12-14T17:00:22Z"
+},
+{
+"title": "US fends off Iran strike on American forces in Kuwait at dawn after Hengam Island attack",
+"source": "gn-world",
+"published": "2026-12-14T22:26:54Z"
+},
+{
+"title": "U.K. lawmakers urge review of Prince Harry\u2019s security, British media report",
+"source": "gn-world",
+"published": "2026-12-14T22:30:00Z"
+},
+{
+"title": "At Least 24 Die in Manhood Initiations",
+"source": "gn-world",
+"published": "2026-12-14T15:17:00Z"
+},
+{
+"title": "Global conflict is increasing, driven by a surge in cheap and mass produced drones, new report says",
+"source": "gn-world",
+"published": "2026-12-14T18:46:15Z"
+},
+{
+"title": "Araghchi visits Libya, Niger: Why is Iran courting Tripoli and the Sahel?",
+"source": "gn-world",
+"published": "2026-12-13T10:57:09Z"
+},
+{
+"title": "Morocco appoints first ambassador to Israel since 2020 normalization",
+"source": "gn-world",
+"published": "2026-12-14T19:55:29Z"
+},
+{
+"title": "Trump urges respect for Putin at G20 and powerful earthquake kills more than 60 in rural China: Morning Rundown",
+"source": "gn-world",
+"published": "2026-12-14T12:07:59Z"
+},
+{
+"title": "Elephants help capture escaped tiger in India",
+"source": "gn-world",
+"published": "2026-12-14T06:11:00Z"
+},
+{
+"title": "Von der Leyen: Europe \u2018ready to reset\u2019 with Israel\u2019s new government",
+"source": "gn-world",
+"published": "2026-12-13T17:46:00Z"
+},
+{
+"title": "Russia to intensify Ukraine attacks and hybrid warfare in 2027, UK military chief to warn",
+"source": "gn-world",
+"published": "2026-12-14T00:06:00Z"
+},
+{
+"title": "Israeli forces kill Palestinian girl as deadly attacks continue in Gaza",
+"source": "gn-world",
+"published": "2026-12-13T16:12:23Z"
+},
+{
+"title": "Inside Rubio's presidential tease as 2028 looms",
+"source": "gn-world",
+"published": "2026-12-13T22:51:32Z"
+},
+{
+"title": "In show of force, Hezbollah supporters paralyze parts of Beirut",
+"source": "gn-world",
+"published": "2026-12-14T19:45:16Z"
+},
+{
+"title": "Iran-aligned Houthis say Saudi strike on Hodeidah hospital kills seven people",
+"source": "gn-world",
+"published": "2026-12-14T14:57:28Z"
+},
+{
+"title": "Iran\u2019s authorities defiant as US eyes squeezed Chinese oil exports",
+"source": "gn-world",
+"published": "2026-12-13T15:59:14Z"
+},
+{
+"title": "53 Rescued From Jerusalem High-Rise Fire, 2 Seriously Injured",
+"source": "gn-world",
+"published": "2026-12-15T04:30:01Z"
+},
+{
+"title": "Trump again urges Saudi Arabia to normalize relations with Israel",
+"source": "gn-world",
+"published": "2026-12-14T03:03:00Z"
+},
+{
+"title": "Can we afford to stop growing?",
+"source": "gn-world",
+"published": "2026-12-13T21:33:00Z"
+},
+{
+"title": "Burnham digs in against UAE candidate for UN secretary general",
+"source": "gn-world",
+"published": "2026-12-14T14:00:00Z"
+},
+{
+"title": "\u2018One More Iskander Down\u2019: Ukraine Says It Hit Russian Missile System Inside Russia",
+"source": "gn-world",
+"published": "2026-12-14T06:01:12Z"
+},
+{
+"title": "The top 10 ideas of 2026",
+"source": "gn-world",
+"published": "2026-12-14T16:48:03Z"
+},
+{
+"title": "Italy\u2019s leftist opposition hits an impasse in boost for Giorgia Meloni",
+"source": "gn-world",
+"published": "2026-12-13T13:39:37Z"
+},
+{
+"title": "Analysis: Only Ukraine Is Deadlier Than Nigeria",
+"source": "gn-world",
+"published": "2026-12-14T21:37:00Z"
+},
+{
+"title": "3 key ingredients that can cure dry, cracked heels",
+"source": "gn-world",
+"published": "2026-12-15T07:05:00Z"
+},
+{
+"title": "Arashi selected as kanji of 2026 after year of emotional highs and lows",
+"source": "gn-world",
+"published": "2026-12-14T09:04:50Z"
+},
+{
+"title": "AI cheating, from smart glasses to wireless earphones, forces South Korea to redesign national exams",
+"source": "gn-world",
+"published": "2026-12-13T14:29:02Z"
+},
+{
+"title": "Israel FM Lapid says violent West Bank settlers are \u2018terrorists\u2019",
+"source": "gn-world",
+"published": "2026-12-13T16:44:18Z"
+},
+{
+"title": "Gold Star family demands answers on Iranian attack that hit strategic U.S. position",
+"source": "gn-world",
+"published": "2026-12-13T18:11:28Z"
+},
+{
+"title": "Ecuador declares 90-day national emergency over El Ni\u00f1o-related storm damage",
+"source": "gn-world",
+"published": "2026-12-14T06:08:46Z"
+},
+{
+"title": "First-ever drone evacuation brings former service member out of Russian-occupied Oleshky, video shows",
+"source": "gn-world",
+"published": "2026-12-14T12:52:44Z"
+},
+{
+"title": "After Vatican summit, sisters say unhealthy obedience fuels abuse of nuns",
+"source": "gn-world",
+"published": "2026-12-14T19:41:54Z"
+},
+{
+"title": "17 Terrifying, Shocking, And Extremely Disturbing Things I Learned Last Month",
+"source": "gn-world",
+"published": "2026-12-14T19:09:52Z"
+},
+{
+"title": "An Estonian expert says he used AI to crack Russia\u2019s \u2018doomsday radio.\u2019 Hobbyists who have tracked the \u2018Buzzer\u2019 military station for years aren\u2019t so sure.",
+"source": "gn-world",
+"published": "2026-12-14T18:06:00Z"
+},
+{
+"title": "How Mexico\u2019s 20-year-old war on drugs has made cartels stronger",
+"source": "gn-world",
+"published": "2026-12-13T11:00:00Z"
+},
+{
+"title": "How Ukraine Turned a Russian Arctic Cruise Into a $5 Billion Legal Hunt",
+"source": "gn-world",
+"published": "2026-12-14T11:25:12Z"
+},
+{
+"title": "Russian Offensive Campaign Assessment, December 13, 2026",
+"source": "gn-world",
+"published": "2026-12-14T00:28:21Z"
+},
+{
+"title": "Greens, Leftist Align in France Against Le Pen",
+"source": "gn-world",
+"published": "2026-12-13T21:43:00Z"
+},
+{
+"title": "ORCL Pares Some After-Hours Gains On Heavy Capex, Rising Debt: CFO Warns Margins Will Face Near-Term Pressure Despite Strong Demand",
+"source": "gn-business",
+"published": "2026-12-15T00:07:00Z"
+},
+{
+"title": "Connecticut shuts down unemployment system after suspicious activity; some claimant data may be exposed",
+"source": "gn-business",
+"published": "2026-12-14T19:28:00Z"
+},
+{
+"title": "Nvidia shares erase all gains since Jensen Huang returned as CEO",
+"source": "gn-business",
+"published": "2026-12-15T04:29:00Z"
+},
+{
+"title": "Boeing provides details on layoffs; 800+ Washington workers losing jobs",
+"source": "gn-business",
+"published": "2026-12-14T18:31:53Z"
+},
+{
+"title": "Asian Tech Stocks May Get Support From Oracle Beat: Markets Wrap",
+"source": "gn-business",
+"published": "2026-12-15T04:59:00Z"
+},
+{
+"title": "Surge AI is winding down its sales to Chinese companies",
+"source": "gn-business",
+"published": "2026-12-15T01:03:00Z"
+},
+{
+"title": "Kodiak launches daily driverless freight runs in Texas",
+"source": "gn-business",
+"published": "2026-12-14T22:00:00Z"
+},
+{
+"title": "Exclusive | General Atomics to Reopen Reaper Drone Production After U.S. Losses in Iran War",
+"source": "gn-business",
+"published": "2026-12-15T01:32:00Z"
+},
+{
+"title": "AstraZeneca Nears Rhythm Deal That Could Top $10.5 Billion",
+"source": "gn-business",
+"published": "2026-12-13T20:29:00Z"
+},
+{
+"title": "The Internet Turned on Chipotle\u2019s New \u2018Teflon\u2019 Grill. Lots of Fast-Food Chains Use It",
+"source": "gn-business",
+"published": "2026-12-14T23:36:00Z"
+},
+{
+"title": "Trump Media shareholders approve merger with cash-strapped nuclear fusion company",
+"source": "gn-business",
+"published": "2026-12-14T23:06:22Z"
+},
+{
+"title": "Georgia agriculture department says it will not enforce federal hemp ban",
+"source": "gn-business",
+"published": "2026-12-15T00:31:23Z"
+},
+{
+"title": "AI Boom Turns the US Currency Into \u2018Technodollar\u2019 With New Risks",
+"source": "gn-business",
+"published": "2026-12-14T23:30:00Z"
+},
+{
+"title": "The quiet DC outfit that helped crack open Megaspeed says it\u2019s \u2018just the tip of the iceberg\u2019",
+"source": "gn-business",
+"published": "2026-12-13T18:46:34Z"
+},
+{
+"title": "White House holds hearing on Fed Governor Lisa Cook as Trump seeks to fire her",
+"source": "gn-business",
+"published": "2026-12-14T18:49:27Z"
+},
+{
+"title": "12 Republican states join Trump critics to sue administration over prediction markets",
+"source": "gn-business",
+"published": "2026-12-14T22:23:21Z"
+},
+{
+"title": "Stock-market selloff is nearing a critical breaking point, as analysts see few signs of imminent rebound ahead",
+"source": "gn-business",
+"published": "2026-12-14T21:52:00Z"
+},
+{
+"title": "The state's highest court just blocked sports betting on Kalshi in Mass.",
+"source": "gn-business",
+"published": "2026-12-14T17:11:16Z"
+},
+{
+"title": "Nvidia\u2019s Huang Invited to Trump G20 Dinner But Won\u2019t Attend",
+"source": "gn-business",
+"published": "2026-12-14T21:59:55Z"
+},
+{
+"title": "Eight states sue Trump administration over $1.1bn deal to cancel offshore wind lease",
+"source": "gn-business",
+"published": "2026-12-14T21:58:00Z"
+},
+{
+"title": "Stellantis to Idle Nine Plants to Realign North American Inventory",
+"source": "gn-business",
+"published": "2026-12-14T21:46:00Z"
+},
+{
+"title": "How a cap on credit card interest rates could impact borrowers and rewards programs",
+"source": "gn-business",
+"published": "2026-12-14T18:00:47Z"
+},
+{
+"title": "Does Bristol Myers' 'Stunning' Late-Stage Failure Put M&A Back On The Table?",
+"source": "gn-business",
+"published": "2026-12-14T21:18:00Z"
+},
+{
+"title": "More Major Companies Report Retirement-Plan Blackouts After Principal Financial Hack",
+"source": "gn-business",
+"published": "2026-12-14T15:10:32Z"
+},
+{
+"title": "China summons GM after CEO Mary Barra backs U.S. ban on Chinese cars",
+"source": "gn-business",
+"published": "2026-12-14T14:28:00Z"
+},
+{
+"title": "Congress Votes to Legalize Supersonic Flight Over U.S.",
+"source": "gn-business",
+"published": "2026-12-14T22:03:06Z"
+},
+{
+"title": "Twin-turbo V6, six-speed manual, rear-drive: welcome to the new Nissan Skyline",
+"source": "gn-business",
+"published": "2026-12-14T11:02:45Z"
+},
+{
+"title": "Anthropic CEO Says None of Its Models Are Too Risky to Release",
+"source": "gn-business",
+"published": "2026-12-14T04:43:00Z"
+},
+{
+"title": "Google Takes on Meta\u2019s Muse With Gemini Agent",
+"source": "gn-business",
+"published": "2026-12-14T17:01:00Z"
+},
+{
+"title": "Anthropic stock rises ahead of lockup release as OpenAI closes the gap",
+"source": "gn-business",
+"published": "2026-12-14T15:13:58Z"
+},
+{
+"title": "Oruka Scores A Whale Of A 'Home Run;' Is AbbVie Drenched?",
+"source": "gn-business",
+"published": "2026-12-14T21:18:00Z"
+},
+{
+"title": "US Supreme Court declines to hear Apple Watch blood oxygen challenge",
+"source": "gn-business",
+"published": "2026-12-14T16:36:51Z"
+},
+{
+"title": "NSA coordination delayed OpenAI and Anthropic's encryption warnings by up to seven weeks",
+"source": "gn-business",
+"published": "2026-12-14T14:35:20Z"
+},
+{
+"title": "'Tesla Makes Great Cars,' Says Elon Musk. The Stock Just Climbed 4%, but It's Still Down 11% in a Week After the SpaceX Merger Talks Collapsed",
+"source": "gn-business",
+"published": "2026-12-14T20:02:00Z"
+},
+{
+"title": "FAA Halts Flights At Miami International Airport And 2 Other Major Hubs As U.S. Airlines Hit Triple-Digit Cancellations",
+"source": "gn-business",
+"published": "2026-12-14T17:00:21Z"
+},
+{
+"title": "Cloudflare Signs $8.6 Billion Computing Deal With Top AI Lab",
+"source": "gn-business",
+"published": "2026-12-14T21:24:29Z"
+},
+{
+"title": "The world stops waiting for a US-China AI deal",
+"source": "gn-business",
+"published": "2026-12-14T11:00:00Z"
+},
+{
+"title": "Trump drops Jamie Dimon from JPMorgan suit, accuses bank of defamation",
+"source": "gn-business",
+"published": "2026-12-14T19:00:01Z"
+},
+{
+"title": "The Jensen Huang Scandal Was Years in the Making\u2014and Couldn\u2019t Have Happened Without Trump",
+"source": "gn-business",
+"published": "2026-12-14T11:00:00Z"
+},
+{
+"title": "Billionaire Gwynne Shotwell Gives SpaceX Shares To Trump Accounts\u2014Here\u2019s How Much It\u2019s Worth",
+"source": "gn-business",
+"published": "2026-12-14T18:26:25Z"
+},
+{
+"title": "BP agrees to $3.6 billion deal to exit North Sea production after more than 60 years",
+"source": "gn-business",
+"published": "2026-12-14T08:51:26Z"
+},
+{
+"title": "What does CVS breakup say about the state of U.S. healthcare?",
+"source": "gn-business",
+"published": "2026-12-14T22:40:56Z"
+},
+{
+"title": "Boeing 777X Faces Another Setback as GE9X Engine Fix Fails Testing",
+"source": "gn-business",
+"published": "2026-12-14T16:36:00Z"
+},
+{
+"title": "Luxury tea company moving to California after Jacky Liang\u2019s death",
+"source": "gn-business",
+"published": "2026-12-14T19:02:20Z"
+},
+{
+"title": "MultiPail\u2019s Creator Has Big Plans for His Viral Bucket",
+"source": "gn-business",
+"published": "2026-12-14T18:03:00Z"
+},
+{
+"title": "\u2018Project Vellum\u2019: Inside Meta\u2019s effort to train AI on millions of books \u2014 without paying the authors",
+"source": "gn-business",
+"published": "2026-12-14T10:00:00Z"
+},
+{
+"title": "Cabaletta\u2019s stock sinks as autoimmune CAR-T program paused after patient death",
+"source": "gn-business",
+"published": "2026-12-14T14:10:02Z"
+},
+{
+"title": "Shipping Giant Hapag-Lloyd Revises Offer for Israeli Carrier Zim",
+"source": "gn-business",
+"published": "2026-12-14T11:41:00Z"
+},
+{
+"title": "Eric Trump loses $1bn as his family\u2019s crypto empire collapses",
+"source": "gn-business",
+"published": "2026-12-14T19:35:09Z"
+},
+{
+"title": "A Housing Recession Is Taking Hold Across the US, Hurting Both Buyers and Sellers",
+"source": "gn-business",
+"published": "2026-12-14T11:00:14Z"
+},
+{
+"title": "Meta and Microsoft hit with Instagram, Facebook, Azure outages",
+"source": "gn-business",
+"published": "2026-12-14T13:28:00Z"
+},
+{
+"title": "Stock market today: Dow, S&P 500, Nasdaq retreat as tech slides, with Oracle earnings in focus",
+"source": "gn-business",
+"published": "2026-12-14T21:23:38Z"
+},
+{
+"title": "Dario Amodei talks to his horse. He's not the first CEO to seek advice from a pet.",
+"source": "gn-business",
+"published": "2026-12-14T13:45:56Z"
+},
+{
+"title": "Nearly 269,400 toy-related injuries were treated in emergency departments last year",
+"source": "gn-business",
+"published": "2026-12-14T11:00:00Z"
+},
+{
+"title": "Nvidia\u2019s Huang Invited to G20 Dinner But Won\u2019t Attend",
+"source": "gn-business",
+"published": "2026-12-14T19:51:52Z"
+},
+{
+"title": "Joint press statement by President von der Leyen and Prime Minister Takaichi in the margins of the G20",
+"source": "eu-press",
+"published": "2026-12-14T19:24:26Z"
+},
+{
+"title": "Statement by President von der Leyen at the G20 Summit \u2013 Session I: Growth and Deregulation",
+"source": "eu-press",
+"published": "2026-12-14T17:28:31Z"
+},
+{
+"title": "Daily News 14 / 12 / 2026",
+"source": "eu-press",
+"published": "2026-12-14T11:02:03Z"
+},
+{
+"title": "Commission and High Representative present Blueprint to counter foreign information manipulation and interference",
+"source": "eu-press",
+"published": "2026-12-14T10:48:59Z"
+},
+{
+"title": "Questions and answers on the new EU sanctions framework countering threats posed by organised crime",
+"source": "eu-press",
+"published": "2026-12-14T08:58:44Z"
+},
+{
+"title": "Commission welcomes new sanctions regime to fight migrant smuggling, human trafficking, and organised crime",
+"source": "eu-press",
+"published": "2026-12-14T08:27:30Z"
+},
+{
+"title": "Joint read-out from President Ursula von der Leyen and President Ant\u00f3nio Costa following their meeting with President Xi Jinping, Miami, 13 December 2026",
+"source": "eu-press",
+"published": "2026-12-13T23:09:55Z"
+},
+{
+"title": "2026 EU Industrial Research & Development Investment Scoreboard shows EU companies are stepping up investment in sectors driving competitiveness",
+"source": "eu-press",
+"published": "2026-12-13T23:00:00Z"
+},
+{
+"title": "Remarks by Commissioner Hoekstra at the ENVI Council press conference",
+"source": "eu-press",
+"published": "2026-12-11T23:00:00Z"
+},
+{
+"title": "Commission will add two ship recycling facilities in India to the European List",
+"source": "eu-press",
+"published": "2026-12-11T15:44:56Z"
+},
+{
+"title": "Crunchbase Predicts: Frontier Labs And The Race For More Efficient AI Will Draw VC Dollars In 2027",
+"source": "crunchbase-news",
+"published": "2026-12-14T12:00:45Z"
+},
+{
+"title": "The Week\u2019s 10 Biggest Funding Rounds: AI, Space And Defense Tech Lead The Lineup",
+"source": "crunchbase-news",
+"published": "2026-12-11T18:58:13Z"
+},
+{
+"title": "Crunchbase Predicts: After A Sharp Drop In Fintech Funding, Where Will Investors Place Their Bets In 2027?",
+"source": "crunchbase-news",
+"published": "2026-12-11T12:00:38Z"
+},
+{
+"title": "Defense Tech Startup Funding Triples In 2026, Surging Past Last Year\u2019s Record Level",
+"source": "crunchbase-news",
+"published": "2026-12-10T18:24:17Z"
+},
+{
+"title": "Exclusive: Lenora Health Raises $7.5M To Run Employer Plans. It Only Makes Money If It Finds Savings",
+"source": "crunchbase-news",
+"published": "2026-12-10T13:00:05Z"
+},
+{
+"title": "Public Companies Spent Record Sums Buying Startups This Year",
+"source": "crunchbase-news",
+"published": "2026-12-10T12:00:31Z"
+},
+{
+"title": "The Single Point Of Failure: 3 Venture Predictions For 2027",
+"source": "crunchbase-news",
+"published": "2026-12-10T12:00:04Z"
+},
+{
+"title": "Quantum Startup Funding Hits All-Time High",
+"source": "crunchbase-news",
+"published": "2026-12-09T19:33:00Z"
+},
+{
+"title": "Along With Frontier Labs, These Are The Other Leading Startup Sectors Where Funding More Than Doubled In 2026",
+"source": "crunchbase-news",
+"published": "2026-12-09T12:00:53Z"
+},
+{
+"title": "When AI Changes The Investment Thesis, Should VCs Build, Partner Or Pursue M&A?",
+"source": "crunchbase-news",
+"published": "2026-12-09T12:00:47Z"
+},
+{
+"title": "StrictlyVC\u2019s going to Google X: Join Astro Teller and Gideon Yu February 4",
+"source": "tc-venture",
+"published": "2026-12-10T22:56:36Z"
+},
+{
+"title": "Open 486",
+"source": "hn-top",
+"published": "2026-12-15T07:16:05Z"
+},
+{
+"title": "Ghana's controversial anti-LGBT bill heads to president for approval",
+"source": "bbc-world",
+"published": "2026-12-15T07:34:59Z"
+},
+{
+"title": "How Simi Garewal\u2019s chatshow changed celebrity interviews in India",
+"source": "guardian-world",
+"published": "2026-12-15T07:30:14Z"
+},
+{
+"title": "UK wage growth grinds to halt and unemployment rises",
+"source": "guardian-world",
+"published": "2026-12-15T07:35:48Z"
+},
+{
+"title": "Burnham plans to embed AI across UK public services and economy",
+"source": "guardian-world",
+"published": "2026-12-15T07:33:37Z"
+},
+{
+"title": "Mecari \u2013 Japanese pronunciation and pitch accent predictor",
+"source": "hn-top",
+"published": "2026-12-12T14:41:20Z"
+},
+{
+"title": "'Some of them I do not like', Trump on G20 leaders",
+"source": "bbc-world",
+"published": "2026-12-15T07:42:28Z"
+},
+{
+"title": "Berlin's economic reform drive stalls as pressure from far right rises",
+"source": "reuters-gn",
+"published": "2026-12-15T06:15:14Z"
+},
+{
+"title": "SoftBank-backed Indian hotel chain Oyo's $360 million IPO fully booked on final day",
+"source": "reuters-gn",
+"published": "2026-12-15T05:57:19Z"
+},
+{
+"title": "Two aircraft collide on taxiway at New York's JFK airport, CNN reports",
+"source": "reuters-gn",
+"published": "2026-12-15T07:24:13Z"
+},
+{
+"title": "Aid group criticizes G20 for ignoring conflict proliferation",
+"source": "reuters-gn",
+"published": "2026-12-15T05:09:46Z"
+},
+{
+"title": "Bank of Japan set to hike rates to 31-year high, signal more to come",
+"source": "reuters-gn",
+"published": "2026-12-15T02:31:41Z"
+},
+{
+"title": "G20 Summit",
+"source": "ap-gn",
+"published": "2026-12-15T08:06:59Z"
+},
+{
+"title": "Cost of living tops Americans\u2019 priorities for 2027, a new AP-NORC poll finds, Saudi crown prince skips G20",
+"source": "ap-gn",
+"published": "2026-12-14T12:20:00Z"
+},
+{
+"title": "Child safety advocates hoped TikTok settlement fund would help kids. Trump is using it to remake DC",
+"source": "ap-gn",
+"published": "2026-12-15T05:03:00Z"
+},
+{
+"title": "Iran says mines hit five tankers in Strait of Hormuz, US denies any ships hit",
+"source": "gn-world",
+"published": "2026-12-14T01:27:21Z"
+},
+{
+"title": "Africa CDC Board Deadlocks On Reappointment Of Director General",
+"source": "gn-world",
+"published": "2026-12-14T18:26:09Z"
+},
+{
+"title": "Watch: Giant drone rescues ex-Ukrainian paratrooper after nearly 5 years behind Russian lines",
+"source": "gn-world",
+"published": "2026-12-14T21:58:31Z"
+},
+{
+"title": "Oracle Wraps Abilene Data Center Ahead of Schedule, Earning Praise From OpenAI\u2019s Greg Brockman: \u2018Grateful for Our Partnership\u2019",
+"source": "gn-business",
+"published": "2026-12-15T01:46:00Z"
+},
+{
+"title": "State Street explores deals for UBS businesses",
+"source": "gn-business",
+"published": "2026-12-15T05:00:18Z"
+},
+{
+"title": "Fed governor Cook's lawyer calls White House hearing \"an ambush\"",
+"source": "gn-business",
+"published": "2026-12-14T22:51:51Z"
+},
+{
+"title": "Massachusetts court blocks Kalshi from offering sports betting in the state",
+"source": "gn-business",
+"published": "2026-12-14T20:15:57Z"
+},
+{
+"title": "Stellantis to Pause Production at Nine North American Plants",
+"source": "gn-business",
+"published": "2026-12-14T20:28:34Z"
+},
+{
+"title": "Infiniti\u2019s Version of the New Nissan Skyline Is Dubbed \u2018Q50S,\u2019 Comes With RWD and a 6-Speed Stick",
+"source": "gn-business",
+"published": "2026-12-14T14:00:00Z"
+},
+{
+"title": "Two planes collide on JFK airport tarmac, officials say",
+"source": "gn-business",
+"published": "2026-12-15T07:04:59Z"
+},
+{
+"title": "RBA Sold About 36 Tons of Gold, a Bit Under Half of Holdings",
+"source": "gn-business",
+"published": "2026-12-15T03:11:00Z"
+},
+{
+"title": "The Stock Market Sounds an Alarm for the First Time in Nearly 27 Years. Here Is Where History Says the S&P 500 Is Headed Next.",
+"source": "gn-business",
+"published": "2026-12-14T10:00:02Z"
+},
+{
+"title": "Why Scientists Can't Recreate the Sound of Stradivarius Violins",
+"source": "hn-top",
+"published": "2026-12-15T06:54:54Z"
+},
+{
+"title": "African Union says South Africa\u2019s absence hurts G20 bloc",
+"source": "aljazeera",
+"published": "2026-12-15T07:58:30Z"
+},
+{
+"title": "Why the French left is being demonised",
+"source": "aljazeera",
+"published": "2026-12-15T07:49:11Z"
+},
+{
+"title": "Car finance compensation scheme abandoned after watchdog errors",
+"source": "bbc-business",
+"published": "2026-12-15T08:16:28Z"
+},
+{
+"title": "Car finance compensation scheme abandoned after watchdog errors",
+"source": "bbc-business",
+"published": "2026-12-15T08:16:28Z"
+},
+{
+"title": "At Least 3 Injured in Plane Collision at J.F.K.",
+"source": "nyt-business",
+"published": "2026-12-15T08:12:58Z"
+},
+{
+"title": "Hope and anguish as Indian miners remain trapped since Sunday",
+"source": "bbc-world",
+"published": "2026-12-15T07:53:41Z"
+},
+{
+"title": "AstraZeneca to buy US obesity drugmaker Rhythm in $11.2bn deal",
+"source": "guardian-world",
+"published": "2026-12-15T08:24:43Z"
+},
+{
+"title": "How is embattled Hezbollah\u2019s regional role evolving as protests hit Beirut?",
+"source": "aljazeera",
+"published": "2026-12-15T08:00:12Z"
+}
+],
+"labels": {
+"0-187": false,
+"1-165": true,
+"1-183": true,
+"1-195": true,
+"10-406": false,
+"100-107": true,
+"100-164": false,
+"100-171": true,
+"105-185": false,
+"105-232": false,
+"107-164": false,
+"107-171": true,
+"11-737": false,
+"111-177": false,
+"112-113": false,
+"113-114": false,
+"113-160": false,
+"113-162": false,
+"113-298": false,
+"115-160": false,
+"116-200": false,
+"117-193": false,
+"123-131": false,
+"124-125": false,
+"124-128": false,
+"124-132": false,
+"124-138": false,
+"125-131": false,
+"126-523": false,
+"127-138": false,
+"129-130": false,
+"133-134": false,
+"134-172": false,
+"139-158": false,
+"141-150": false,
+"142-183": false,
+"143-144": false,
+"144-156": false,
+"145-147": false,
+"145-153": false,
+"146-176": true,
+"149-150": false,
+"154-155": false,
+"154-156": false,
+"155-156": false,
+"156-158": false,
+"164-170": false,
+"164-171": false,
+"165-183": true,
+"165-195": true,
+"165-523": true,
+"174-884": false,
+"177-882": false,
+"18-106": false,
+"18-109": false,
+"18-382": false,
+"181-194": false,
+"183-184": false,
+"183-195": true,
+"183-523": true,
+"185-198": true,
+"185-223": true,
+"185-649": true,
+"185-883": true,
+"188-209": false,
+"188-887": false,
+"189-843": false,
+"190-246": true,
+"190-900": true,
+"191-202": true,
+"192-860": false,
+"192-891": false,
+"193-603": false,
+"193-618": false,
+"193-859": false,
+"193-949": false,
+"195-523": true,
+"197-651": false,
+"198-223": true,
+"198-649": true,
+"198-883": true,
+"199-633": false,
+"200-209": false,
+"201-651": false,
+"204-553": false,
+"204-884": false,
+"205-460": false,
+"205-619": false,
+"205-884": false,
+"207-208": false,
+"209-237": false,
+"210-893": false,
+"211-647": false,
+"212-310": false,
+"212-487": false,
+"212-857": true,
+"213-737": false,
+"215-657": false,
+"218-406": true,
+"22-448": false,
+"22-58": false,
+"223-649": true,
+"223-883": true,
+"226-434": false,
+"227-846": false,
+"230-290": false,
+"230-896": false,
+"233-234": false,
+"233-235": false,
+"234-235": false,
+"237-239": false,
+"237-598": false,
+"238-242": false,
+"238-838": false,
+"238-926": false,
+"240-241": false,
+"240-651": false,
+"244-633": true,
+"245-246": true,
+"246-900": true,
+"250-664": false,
+"250-888": false,
+"250-949": false,
+"251-633": false,
+"253-651": false,
+"255-257": false,
+"257-453": false,
+"258-387": false,
+"258-509": false,
+"258-514": false,
+"258-537": false,
+"258-698": false,
+"259-514": false,
+"259-517": true,
+"259-533": true,
+"259-615": true,
+"259-621": true,
+"259-631": false,
+"259-638": false,
+"259-644": true,
+"259-652": true,
+"259-698": false,
+"259-734": true,
+"26-124": false,
+"260-584": false,
+"260-624": false,
+"260-644": false,
+"261-371": true,
+"261-445": true,
+"261-513": true,
+"261-629": true,
+"261-712": true,
+"262-616": false,
+"262-697": false,
+"263-622": true,
+"263-713": true,
+"264-355": true,
+"264-393": true,
+"264-489": true,
+"264-526": false,
+"264-534": true,
+"264-682": true,
+"264-699": true,
+"264-759": true,
+"264-797": true,
+"265-352": true,
+"265-538": true,
+"265-688": true,
+"265-785": true,
+"266-271": true,
+"266-279": true,
+"266-351": true,
+"266-418": true,
+"266-428": true,
+"266-671": true,
+"266-684": true,
+"266-760": true,
+"266-768": true,
+"266-798": true,
+"267-542": true,
+"267-679": true,
+"267-687": false,
+"267-741": true,
+"268-282": true,
+"268-339": true,
+"268-388": true,
+"268-492": true,
+"268-552": true,
+"268-778": true,
+"268-799": true,
+"269-547": true,
+"269-840": true,
+"27-30": false,
+"270-390": true,
+"270-548": true,
+"270-607": true,
+"270-774": true,
+"270-814": true,
+"270-964": true,
+"271-418": true,
+"271-671": true,
+"271-684": true,
+"271-760": true,
+"271-798": true,
+"272-642": true,
+"272-721": false,
+"274-334": true,
+"274-337": false,
+"274-762": true,
+"275-329": true,
+"275-658": true,
+"275-823": true,
+"276-491": false,
+"276-834": false,
+"277-406": true,
+"278-350": false,
+"279-283": true,
+"279-397": true,
+"279-418": true,
+"279-555": true,
+"279-798": true,
+"280-333": true,
+"280-403": true,
+"280-488": true,
+"280-536": true,
+"280-630": true,
+"280-746": true,
+"280-800": true,
+"282-339": true,
+"282-388": true,
+"282-492": true,
+"282-552": true,
+"282-778": true,
+"282-799": true,
+"282-824": false,
+"283-397": true,
+"283-555": true,
+"283-760": true,
+"284-288": true,
+"286-516": false,
+"287-310": false,
+"288-419": true,
+"290-500": false,
+"290-934": true,
+"291-318": true,
+"294-324": true,
+"294-456": true,
+"294-773": true,
+"294-895": true,
+"295-323": true,
+"295-458": false,
+"295-817": false,
+"296-319": false,
+"296-320": false,
+"296-321": true,
+"296-326": false,
+"297-905": true,
+"298-882": false,
+"300-791": false,
+"301-544": false,
+"304-893": false,
+"305-364": false,
+"305-934": false,
+"309-375": true,
+"310-487": false,
+"310-598": false,
+"312-366": false,
+"319-321": false,
+"319-326": true,
+"32-57": false,
+"320-322": false,
+"321-326": false,
+"323-458": false,
+"323-817": false,
+"324-456": true,
+"324-773": true,
+"324-895": true,
+"328-719": false,
+"329-658": true,
+"329-823": true,
+"332-667": false,
+"333-403": true,
+"333-488": true,
+"333-536": true,
+"333-630": true,
+"333-746": true,
+"333-800": true,
+"334-762": true,
+"335-410": true,
+"335-705": true,
+"336-441": false,
+"338-782": true,
+"338-813": true,
+"339-388": true,
+"339-492": true,
+"339-552": true,
+"339-778": false,
+"339-799": true,
+"343-779": false,
+"349-581": false,
+"350-827": false,
+"351-684": false,
+"351-768": false,
+"351-798": false,
+"352-538": true,
+"352-688": true,
+"352-785": true,
+"353-559": false,
+"355-393": true,
+"355-489": true,
+"355-534": true,
+"355-682": true,
+"355-699": true,
+"355-759": true,
+"355-797": true,
+"356-667": true,
+"356-836": false,
+"357-605": false,
+"359-414": true,
+"360-631": false,
+"361-825": true,
+"366-654": false,
+"367-796": false,
+"369-751": true,
+"370-655": true,
+"370-738": true,
+"371-445": true,
+"371-513": true,
+"371-629": true,
+"371-712": true,
+"372-457": true,
+"372-490": false,
+"372-740": false,
+"372-869": true,
+"372-951": false,
+"373-454": false,
+"374-904": false,
+"375-470": false,
+"375-484": false,
+"375-680": false,
+"376-669": true,
+"376-676": true,
+"376-867": false,
+"377-505": true,
+"377-506": false,
+"377-507": false,
+"377-594": false,
+"377-604": false,
+"378-505": false,
+"38-43": false,
+"380-729": false,
+"383-411": true,
+"383-549": true,
+"383-735": true,
+"387-509": true,
+"387-514": false,
+"387-537": false,
+"387-698": false,
+"388-492": true,
+"388-552": true,
+"388-778": true,
+"388-799": true,
+"389-396": false,
+"389-804": false,
+"389-810": false,
+"390-548": true,
+"390-607": true,
+"390-774": true,
+"390-814": true,
+"390-964": true,
+"392-613": false,
+"393-489": true,
+"393-534": true,
+"393-682": true,
+"393-699": true,
+"393-759": true,
+"393-797": true,
+"394-550": false,
+"395-852": false,
+"397-555": false,
+"397-684": false,
+"4-163": false,
+"4-185": true,
+"4-198": true,
+"4-223": true,
+"4-649": true,
+"4-883": true,
+"403-488": true,
+"403-536": true,
+"403-630": true,
+"403-746": true,
+"403-800": true,
+"404-610": false,
+"404-756": false,
+"405-480": false,
+"405-734": false,
+"410-705": true,
+"411-549": true,
+"411-735": true,
+"412-454": false,
+"413-826": false,
+"414-493": true,
+"414-678": false,
+"414-825": true,
+"415-811": true,
+"416-824": false,
+"418-671": false,
+"418-760": false,
+"418-798": false,
+"42-460": false,
+"420-438": false,
+"420-810": false,
+"421-517": false,
+"421-807": true,
+"422-555": false,
+"423-561": false,
+"426-428": false,
+"426-561": false,
+"426-798": false,
+"427-579": false,
+"428-590": false,
+"429-532": false,
+"43-49": false,
+"432-497": false,
+"433-722": false,
+"434-821": false,
+"437-815": false,
+"440-551": false,
+"441-485": false,
+"444-963": true,
+"445-513": true,
+"445-629": true,
+"445-712": true,
+"446-626": true,
+"446-870": true,
+"447-601": false,
+"447-606": false,
+"448-905": false,
+"449-785": true,
+"451-666": true,
+"451-772": true,
+"451-865": true,
+"452-879": false,
+"456-773": true,
+"456-895": true,
+"457-490": false,
+"457-740": false,
+"457-869": false,
+"457-951": false,
+"458-817": false,
+"458-941": false,
+"46-251": false,
+"465-866": false,
+"470-862": false,
+"473-856": false,
+"474-807": false,
+"475-869": false,
+"475-951": false,
+"483-499": false,
+"484-502": false,
+"488-536": true,
+"488-630": true,
+"488-746": true,
+"488-800": true,
+"489-534": true,
+"489-682": true,
+"489-699": true,
+"489-759": false,
+"489-797": true,
+"49-231": false,
+"490-491": false,
+"490-740": false,
+"490-869": false,
+"490-951": false,
+"491-624": false,
+"492-552": true,
+"492-778": false,
+"492-799": true,
+"493-825": true,
+"495-584": false,
+"5-166": true,
+"5-86": true,
+"500-503": false,
+"502-600": false,
+"504-507": false,
+"505-506": false,
+"505-507": false,
+"506-507": false,
+"508-531": true,
+"508-535": true,
+"508-776": true,
+"509-514": false,
+"509-537": false,
+"509-698": false,
+"511-721": false,
+"512-518": true,
+"512-641": true,
+"513-629": true,
+"513-712": true,
+"514-537": false,
+"514-644": false,
+"514-698": true,
+"515-761": true,
+"517-533": true,
+"517-615": true,
+"517-631": false,
+"517-638": false,
+"517-644": true,
+"517-652": true,
+"518-641": true,
+"52-180": false,
+"52-53": false,
+"520-844": false,
+"525-766": false,
+"526-672": true,
+"527-959": false,
+"528-663": true,
+"528-709": true,
+"529-611": true,
+"529-791": false,
+"53-188": true,
+"531-535": true,
+"531-776": true,
+"532-831": false,
+"533-615": true,
+"533-631": false,
+"533-638": false,
+"533-652": true,
+"534-682": true,
+"534-699": true,
+"534-759": true,
+"534-797": true,
+"535-776": true,
+"536-630": true,
+"536-746": true,
+"536-800": true,
+"537-550": false,
+"537-557": false,
+"537-558": false,
+"537-698": false,
+"538-577": false,
+"538-688": true,
+"538-785": true,
+"54-860": false,
+"540-592": false,
+"541-657": true,
+"541-690": false,
+"541-691": true,
+"541-730": true,
+"542-679": true,
+"542-741": true,
+"545-704": true,
+"545-808": true,
+"546-716": true,
+"546-750": false,
+"548-607": true,
+"548-774": true,
+"548-814": true,
+"548-964": true,
+"549-735": true,
+"55-188": false,
+"55-343": false,
+"55-90": false,
+"55-92": false,
+"551-644": false,
+"552-778": true,
+"552-799": true,
+"555-671": true,
+"555-684": true,
+"556-809": false,
+"56-598": true,
+"560-579": false,
+"565-854": false,
+"567-595": false,
+"567-724": false,
+"568-578": true,
+"57-406": false,
+"57-618": false,
+"572-826": false,
+"573-578": false,
+"573-585": false,
+"573-592": true,
+"576-601": false,
+"578-938": false,
+"579-837": false,
+"581-588": true,
+"584-943": false,
+"59-694": true,
+"598-695": false,
+"598-879": false,
+"599-602": false,
+"60-460": false,
+"601-758": false,
+"602-944": false,
+"603-859": false,
+"603-906": false,
+"605-747": false,
+"607-774": true,
+"607-814": true,
+"607-964": true,
+"608-956": true,
+"609-873": true,
+"609-909": true,
+"61-737": true,
+"61-805": false,
+"611-791": true,
+"613-917": false,
+"614-870": false,
+"615-631": false,
+"615-638": false,
+"615-652": true,
+"618-855": true,
+"619-890": true,
+"62-446": true,
+"62-626": true,
+"62-870": true,
+"620-837": false,
+"621-715": false,
+"622-713": true,
+"622-892": false,
+"623-864": true,
+"625-880": true,
+"626-870": true,
+"628-832": false,
+"629-712": true,
+"63-310": false,
+"630-746": true,
+"630-800": true,
+"631-638": false,
+"631-652": false,
+"632-957": false,
+"634-739": false,
+"634-858": false,
+"635-724": true,
+"636-644": false,
+"636-646": false,
+"636-722": false,
+"637-788": true,
+"638-652": false,
+"638-700": false,
+"639-739": false,
+"639-769": false,
+"64-612": false,
+"640-874": true,
+"643-832": false,
+"644-646": false,
+"644-698": false,
+"644-722": false,
+"646-722": true,
+"649-883": true,
+"65-627": true,
+"650-731": false,
+"651-669": false,
+"651-676": false,
+"651-867": false,
+"654-803": true,
+"654-935": false,
+"655-738": true,
+"656-875": true,
+"657-690": false,
+"657-691": true,
+"657-730": true,
+"658-823": true,
+"66-619": true,
+"66-890": true,
+"660-872": true,
+"660-952": true,
+"662-674": false,
+"663-709": true,
+"665-886": true,
+"666-772": true,
+"666-865": true,
+"667-836": true,
+"668-740": true,
+"668-951": false,
+"669-676": false,
+"669-867": false,
+"669-920": false,
+"669-929": false,
+"67-617": true,
+"671-684": true,
+"671-760": true,
+"671-798": true,
+"672-830": false,
+"673-677": false,
+"674-740": false,
+"675-720": false,
+"676-710": false,
+"676-867": false,
+"679-741": true,
+"68-618": false,
+"681-867": false,
+"682-699": true,
+"682-759": true,
+"682-797": true,
+"684-760": true,
+"684-768": true,
+"684-798": true,
+"686-884": true,
+"688-785": true,
+"689-946": true,
+"690-691": false,
+"690-730": true,
+"691-730": true,
+"692-694": false,
+"698-714": false,
+"699-759": true,
+"699-797": true,
+"700-871": false,
+"704-808": true,
+"706-942": false,
+"714-780": false,
+"716-750": false,
+"717-819": true,
+"719-795": true,
+"722-851": false,
+"729-944": true,
+"730-802": false,
+"731-822": true,
+"74-159": false,
+"74-75": false,
+"74-98": true,
+"740-869": true,
+"740-951": false,
+"742-777": false,
+"742-912": false,
+"746-800": true,
+"747-944": false,
+"752-754": true,
+"752-818": true,
+"754-818": true,
+"756-789": false,
+"757-764": false,
+"759-797": true,
+"76-174": false,
+"760-798": true,
+"763-794": false,
+"768-798": true,
+"77-200": false,
+"772-865": true,
+"772-894": false,
+"772-903": false,
+"773-895": true,
+"774-814": true,
+"774-964": true,
+"778-799": true,
+"780-937": false,
+"782-813": true,
+"79-120": false,
+"79-121": false,
+"790-948": false,
+"80-464": false,
+"806-832": false,
+"806-845": false,
+"806-946": true,
+"81-121": false,
+"814-964": true,
+"817-943": false,
+"817-959": false,
+"828-844": false,
+"83-84": false,
+"830-966": true,
+"847-948": true,
+"85-105": false,
+"85-96": false,
+"854-960": false,
+"859-906": false,
+"86-146": true,
+"86-161": false,
+"860-891": false,
+"863-965": true,
+"869-951": true,
+"871-904": false,
+"872-952": true,
+"873-909": true,
+"875-953": true,
+"881-954": false,
+"910-911": false,
+"910-916": false,
+"914-915": true,
+"920-922": false,
+"921-923": false,
+"923-925": false,
+"923-928": false,
+"927-928": false,
+"93-166": false,
+"940-955": true,
+"95-148": false,
+"95-213": false,
+"961-962": true,
+"97-469": false
+}
+}

@@ -1,6 +1,7 @@
 """Ingestion invariants: nothing is lost, nothing is counted twice, order is irrelevant."""
 from datetime import timedelta
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -34,7 +35,7 @@ def check_invariants(conn):
         assert s["n_items"] == len(items) >= 1
         assert s["n_domains"] == len({i["domain"] for i in items})
         assert s["last_item_at"] == max(i["published_at"] for i in items)
-        assert s["sort_ts"] <= s["last_item_at"]
+        assert s["sort_ts"] == s["first_seen_at"]
         assert s["n_vec"] <= s["n_items"]
         assert (s["vec_sum"] is None) == (s["n_vec"] == 0)
     assert (conn.execute("SELECT coalesce(sum(n_items), 0) FROM stories").fetchone()[0]
@@ -82,9 +83,8 @@ def test_exact_sources_only_merge_identical_titles_or_urls(batch):
     check_invariants(conn)
     for s in conn.execute("SELECT id, n_vec FROM stories"):
         assert s["n_vec"] == 0
-        rows = conn.execute("SELECT title_key, canonical_url FROM items WHERE story_id = ?",
-                            (s["id"],)).fetchall()
-        assert len({r["title_key"] for r in rows}) == 1 or len({r["canonical_url"] for r in rows}) == 1
+        keys = {r[0] for r in conn.execute("SELECT title_key FROM items WHERE story_id = ?", (s["id"],))}
+        assert len(keys) == 1  # one source: only an identical headline may share a story
 
 
 @given(titles, st.integers(0, 24 * (tuning.MAX_ITEM_AGE_DAYS - 1)))
@@ -179,3 +179,75 @@ def test_stories_past_the_active_window_are_not_join_candidates():
     later = NOW + timedelta(hours=tuning.CLUSTER_ACTIVE_HOURS + 1)
     assert load_active(conn, later).ids == []
     assert isinstance(load_active(conn, later), ActiveStories)
+
+
+@given(st.lists(st.integers(0, 30), min_size=2, max_size=8, unique=True))
+def test_entries_of_one_feed_that_differ_only_by_fragment_stay_separate(days):
+    """Release notes on one page: same canonical URL, different entries, different stories."""
+    conn = memory_db()
+    src = add_source(conn, cluster="exact")
+    for d in days:  # arriving over several polls
+        run(conn, src, [RawItem(f"note-{d}", f"https://cloud.example/release-notes#day_{d}",
+                                f"release notes for day number {d}", published_at=NOW)])
+    assert conn.execute("SELECT count(*) FROM stories").fetchone()[0] == len(days)
+    check_invariants(conn)
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,<script>1</script>",
+                                 "ftp://ex.com/x", "//ex.com/x", "", "not a url"])
+def test_only_web_links_are_stored(url):
+    conn = memory_db()
+    src = add_source(conn)
+    res = run(conn, src, [RawItem("1", url, "a perfectly good headline here"),
+                          RawItem("2", "https://ex.com/ok", "another perfectly good headline",
+                                  extra={"discussion": "javascript:alert(2)", "points": 4})])
+    assert (res.new_items, res.skipped) == (1, 1)
+    assert conn.execute("SELECT extra FROM items").fetchone()[0] == '{"points": 4}'
+
+
+def test_a_flooding_feed_is_taken_in_over_several_runs():
+    conn = memory_db()
+    src = add_source(conn, cluster="exact")
+    flood = [RawItem(str(i), f"https://ex.com/{i}", f"distinct headline number {i} today")
+             for i in range(tuning.MAX_NEW_ITEMS_PER_RUN + 40)]
+    assert run(conn, src, flood).new_items == tuning.MAX_NEW_ITEMS_PER_RUN
+    assert run(conn, src, flood).new_items == 40
+    assert run(conn, src, flood).new_items == 0
+
+
+def test_the_write_lock_is_not_held_while_embedding():
+    conn = memory_db()
+    src = add_source(conn)
+    run(conn, src, [RawItem("1", "https://ex.com/1", "a story that is already stored", extra={"points": 1})])
+
+    class Watching(FakeEmbedder):
+        def embed(self, texts):
+            assert not conn.in_transaction
+            return super().embed(texts)
+
+    ingest(conn, src, [RawItem("1", "https://ex.com/1", "a story that is already stored", extra={"points": 9}),
+                       RawItem("2", "https://ex.com/2", "a brand new story to embed")],
+           NOW, Watching(), load_active(conn, NOW))
+    assert conn.execute("SELECT count(*) FROM items").fetchone()[0] == 2
+
+
+@given(st.lists(st.tuples(batches, st.booleans()), min_size=1, max_size=4))
+def test_the_index_always_matches_the_database_even_after_a_failed_batch(rounds):
+    """What the worker does: on any failure, roll back and rebuild the index."""
+    conn = memory_db()
+    src = add_source(conn)
+
+    class Exploding(FakeEmbedder):
+        def embed(self, texts):
+            out = super().embed(texts)
+            return out[:-1] if len(out) else out  # the last item gets no vector: ingest raises
+
+    active = load_active(conn, NOW)
+    for batch, fail in rounds:
+        try:
+            ingest(conn, src, batch, NOW, Exploding() if fail else FakeEmbedder(), active)
+        except Exception:
+            conn.rollback()
+            active = load_active(conn, NOW)
+        assert active.state() == load_active(conn, NOW).state()
+        check_invariants(conn)

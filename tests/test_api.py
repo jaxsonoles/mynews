@@ -20,7 +20,8 @@ from .conftest import NOW
 def make(stories: list[tuple[int, str]]):
     """A fresh app over a temp database holding one story per (minutes_ago, lane)."""
     tmp = tempfile.TemporaryDirectory()
-    cfg = Config(db_path=Path(tmp.name) / "t.db", sources_path=Path("x"), model_cache=Path("x"),
+    cfg = Config(db_path=Path(tmp.name) / "t.db", sources_path=Path("x"),
+                 profile_seed=Path("x"), model_cache=Path("x"),
                  frontend_dist=Path(tmp.name) / "none", host="127.0.0.1", port=0, user_agent="t")
     conn = open_db(cfg.db_path)
     conn.execute("INSERT INTO sources (id, lane, kind, url, every_min) VALUES ('s','ai','feed','u',5)")
@@ -176,3 +177,125 @@ def test_the_headline_links_to_the_article_it_came_from():
     story = client.get("/api/stories/1").json()
     assert story["title"] == story["items"][0]["title"] == "Story 1 about tariffs"
     assert [i["domain"] for i in story["items"]] == ["ex.com", "other.com"]
+
+
+@given(story_sets, st.integers(1, 8), st.integers(1, 6))
+def test_stories_arriving_mid_walk_never_disturb_the_pages_already_being_read(stories, limit, extra):
+    """Recent is an arrival stream: anything new sorts above where the reader started."""
+    client = make(stories)
+    before = walk(client, 100)
+    first = client.get("/api/recent", params={"limit": limit}).json()
+    conn = open_db(client.tmp.name + "/t.db")
+    newest = iso(NOW + timedelta(minutes=5))
+    for n in range(extra):
+        conn.execute("INSERT INTO stories (title, lane, sort_ts, first_seen_at, last_item_at, n_items, "
+                     "n_domains) VALUES (?, 'ai', ?, ?, ?, 0, 0)", (f"late {n}", newest, newest, newest))
+    conn.commit()
+    ids, cursor = [s["id"] for s in first["stories"]], first["next_cursor"]
+    while cursor:
+        body = client.get("/api/recent", params={"limit": limit, "before": cursor}).json()
+        ids += [s["id"] for s in body["stories"]]
+        cursor = body["next_cursor"]
+    assert ids == before
+    # ...and the banner counts exactly the stories a fresh load puts on top.
+    count = client.get("/api/recent/count", params={"after_id": first["latest_id"]}).json()["count"]
+    assert count == extra and walk(client, 100)[:extra] == sorted(
+        range(len(stories) + 1, len(stories) + extra + 1), reverse=True)
+
+
+def test_dismissed_and_confirmed_muted_stories_leave_recent_unless_impact_overrides():
+    client = make([(1, "ai"), (2, "ai"), (3, "ai"), (4, "ai"), (5, "ai")])
+    conn = open_db(client.tmp.name + "/t.db")
+    conn.execute("UPDATE stories SET dismissed = 1 WHERE id = 1")
+    conn.execute("UPDATE stories SET muted = 1, impact = 0.2 WHERE id = 2")   # only a suspect: stays
+    conn.execute("UPDATE stories SET muted = 2, impact = 0.95 WHERE id = 3")  # confirmed, but huge
+    conn.execute("UPDATE stories SET muted = 2, impact = 0.2 WHERE id = 5")   # confirmed: hidden
+    conn.commit()
+    assert walk(client, 10) == [2, 3, 4]
+    assert client.get("/api/recent/count", params={"after_id": 0}).json()["count"] == 3
+
+
+# --- phase 2 endpoints -----------------------------------------------------
+
+def test_the_most_trusted_outlet_leads_the_story():
+    client = make([(5, "world")])
+    conn = open_db(client.tmp.name + "/t.db")
+    ts = iso(NOW)
+    for ext, domain, title in (("b", "random-blog.biz", "Blog take"), ("r", "reuters.com", "Wire headline")):
+        conn.execute("INSERT INTO items (source_id, ext_id, story_id, url, canonical_url, domain, title, "
+                     "title_key, published_at, fetched_at) VALUES ('s', ?, 1, ?, ?, ?, ?, ?, ?, ?)",
+                     (ext, f"https://{domain}/x", f"https://{domain}/x", domain, title, ext, ts, ts))
+    conn.commit()
+    story = client.get("/api/stories/1").json()
+    assert story["title"] == "Wire headline" and story["items"][0]["domain"] == "reuters.com"
+    assert story["reliability"] == "established"
+    assert [i["domain"] for i in story["items"][1:]] == ["ex.com", "random-blog.biz"]  # then arrival order
+
+
+def test_an_unknown_single_outlet_is_labelled_unverified():
+    assert make([(5, "world")]).get("/api/stories/1").json()["reliability"] == "unverified"
+
+
+@given(st.lists(st.sampled_from([-1, 0, 1]), min_size=1, max_size=6))
+def test_the_last_vote_wins_and_every_vote_is_logged(votes):
+    client = make([(1, "ai")])
+    for v in votes:
+        assert client.put("/api/stories/1/vote", json={"value": v}).json() == {"vote": v}
+    assert client.get("/api/stories/1").json()["vote"] == votes[-1]
+    conn = open_db(client.tmp.name + "/t.db")
+    assert conn.execute("SELECT count(*) FROM events WHERE kind IN ('up','down','unvote')").fetchone()[0] == len(votes)
+
+
+def test_votes_outside_the_range_are_rejected():
+    client = make([(1, "ai")])
+    for bad in (2, -2, "up", None, 0.5):
+        assert client.put("/api/stories/1/vote", json={"value": bad}).status_code == 422
+    assert client.put("/api/stories/9/vote", json={"value": 1}).status_code == 404
+
+
+def test_dismissing_hides_a_story_everywhere_and_can_be_undone():
+    client = make([(1, "ai"), (2, "ai")])
+    assert client.put("/api/stories/1/dismissed").json() == {"dismissed": True}
+    assert walk(client, 10) == [2]
+    assert client.delete("/api/stories/1/dismissed").json() == {"dismissed": False}
+    assert walk(client, 10) == [1, 2]
+
+
+def test_profile_lines_can_be_added_edited_and_removed():
+    client = make([])
+    assert client.get("/api/profile").json()["entries"] == []
+    new = client.post("/api/profile", json={"kind": "interest", "text": "  battery   chemistry "}).json()["id"]
+    assert client.post("/api/profile", json={"kind": "interest", "text": "Battery chemistry"}).status_code == 409
+    for bad in ({"kind": "wizard", "text": "x"}, {"kind": "interest", "text": ""},
+                {"kind": "interest", "text": "x", "weight": 9}):
+        assert client.post("/api/profile", json=bad).status_code == 422
+    entry, = client.get("/api/profile").json()["entries"]
+    assert (entry["text"], entry["weight"], entry["ready"]) == ("battery chemistry", 1.0, False)
+    conn = open_db(client.tmp.name + "/t.db")
+    conn.execute("UPDATE profile_entries SET vec = x'00'")
+    conn.commit()
+    assert client.patch(f"/api/profile/{new}", json={"weight": 1.5}).status_code == 200
+    assert client.get("/api/profile").json()["entries"][0]["ready"] is True  # weight keeps the vector
+    assert client.patch(f"/api/profile/{new}", json={"text": "solid state batteries"}).status_code == 200
+    entry, = client.get("/api/profile").json()["entries"]
+    assert (entry["text"], entry["weight"], entry["ready"]) == ("solid state batteries", 1.5, False)
+    assert client.patch(f"/api/profile/{new}", json={"status": "dismissed"}).status_code == 200
+    assert client.get("/api/profile").json()["entries"] == []
+    assert client.patch("/api/profile/999", json={"weight": 1}).status_code == 404
+
+
+def test_status_reports_budget_pause_and_counts():
+    client = make([(1, "ai")])
+    body = client.get("/api/status").json()
+    assert body["counts"]["stories"] == 1 and body["paused_until"] is None
+    assert body["model"] == {"haiku": {"used": 0, "cap": 80}, "sonnet": {"used": 0, "cap": 5}}
+
+
+def test_top_is_empty_until_stories_are_ranked_and_then_serves_them():
+    client = make([(1, "ai"), (2, "world"), (3, "ai")])
+    assert client.get("/api/top").json() == {"stories": []}
+    conn = open_db(client.tmp.name + "/t.db")
+    conn.execute("UPDATE stories SET top_score = 0.1 * id, relevance = 0.5, impact = 0.5")
+    conn.commit()
+    top = client.get("/api/top").json()["stories"]
+    assert {s["id"] for s in top} == {1, 2, 3} and all(s["slot"] for s in top)
