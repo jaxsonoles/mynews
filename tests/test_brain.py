@@ -9,6 +9,8 @@ from hypothesis import strategies as st
 from mynews import brain, tuning
 from mynews.brain import BrainError, BrainPaused, BrainResult
 
+from mynews.timeutil import iso
+
 from .conftest import NOW, memory_db
 
 json_values = st.recursive(
@@ -372,3 +374,26 @@ def test_the_cli_never_inherits_an_api_key(monkeypatch):
         brain.call("p", "s", {}, "haiku")
     assert "ANTHROPIC_API_KEY" not in seen and "ANTHROPIC_AUTH_TOKEN" not in seen
     assert seen["CLAUDE_CODE_OAUTH_TOKEN"] == "subscription" and "PATH" in seen
+
+
+def test_one_job_cut_short_by_a_restart_does_not_use_up_its_kinds_cap_but_a_second_does():
+    conn = memory_db()
+    later = NOW + timedelta(hours=1)
+
+    def cut_short():
+        job = brain.enqueue(conn, "judge", {}, tuning.LLM_STRONG, priority=1, now=NOW)
+        conn.execute("UPDATE llm_jobs SET status = 'running', called = 1, started_at = ? WHERE id = ?",
+                     (iso(NOW), job))
+        assert brain.recover(conn, NOW) == 1
+
+    brain.enqueue(conn, "judge", {}, tuning.LLM_STRONG, priority=1, now=NOW)
+    conn.execute("UPDATE llm_jobs SET status = 'done'")
+    assert brain.may_plan(conn, "judge", later, 20, 2) and not brain.may_plan(conn, "judge", later, 20, 1)
+    cut_short()
+    assert brain.may_plan(conn, "judge", later, 20, 2)                         # forgiven: 1 done + 1 cut short
+    assert not brain.may_plan(conn, "judge", NOW + timedelta(minutes=5), 20, 2)   # the gap still holds
+    assert brain.budget_left(conn, tuning.LLM_STRONG, later) == tuning.LLM_DAILY_CAP[tuning.LLM_STRONG] - 1
+    cut_short()
+    assert not brain.may_plan(conn, "judge", later, 20, 2)                     # a second one is not: no crash loop
+    conn.execute("UPDATE llm_jobs SET error = 'timed out' WHERE error = 'interrupted'")
+    assert not brain.may_plan(conn, "judge", later, 20, 3)                     # an ordinary failure always counts

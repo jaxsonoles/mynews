@@ -162,12 +162,13 @@ export type Idea = {
   first_slice: string
   twist: string
   chain: string
-  lens: "collision" | "need" | "two_steps" | "transplant" | ""
+  lens: "collision" | "need" | "two_steps" | "transplant" | "own" | ""
   obviousness: number
   status: IdeaStatus
   kill_reason: string
   created_at: string
   surfaced_on: string | null
+  searched: boolean
   judged: boolean
   crowdedness: string
   neighbours: { kind: string; source: string; title: string; url: string; meta: string }[]
@@ -186,6 +187,13 @@ export type Idea = {
   stories: { id: number; title: string; url: string | null }[]
 }
 
+/** A refusal from the server carries its reason; show that, not a status code. */
+async function refusable(res: Response) {
+  if (res.ok) return
+  const body = await res.json().catch(() => null)
+  throw new Error(typeof body?.detail === "string" ? body.detail : `${res.status} ${res.statusText}`)
+}
+
 export const ideasApi = {
   list: () =>
     request<{
@@ -202,11 +210,10 @@ export const ideasApi = {
       limits: { sparks_per_day: number; validating: number }
     }>("/api/ideas"),
   setStatus: async (id: number, status: IdeaStatus, reason = "") => {
-    const res = await fetch(`/api/ideas/${id}`, json("PATCH", { status, reason }))
-    if (!res.ok) {
-      const body = await res.json().catch(() => null)
-      throw new Error(typeof body?.detail === "string" ? body.detail : `${res.status}`)
-    }
+    await refusable(await fetch(`/api/ideas/${id}`, json("PATCH", { status, reason })))
+  },
+  add: async (idea: { title: string; what: string; who: string; problem: string }) => {
+    await refusable(await fetch("/api/ideas", json("POST", idea)))
   },
   signals: () => request<{ stories: Story[] }>("/api/signals"),
 }

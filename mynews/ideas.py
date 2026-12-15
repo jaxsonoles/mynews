@@ -29,7 +29,7 @@ import sqlite3
 import statistics
 from datetime import datetime, timedelta
 
-from . import brain, profile, tuning
+from . import brain, novelty, profile, tuning
 from .cluster import pack, unpack
 from .embed import Embedder
 from .text import is_web_url
@@ -601,6 +601,7 @@ def release_unchecked(conn: sqlite3.Connection) -> int:
 def plan_obvious_check(conn: sqlite3.Connection, now: datetime) -> int | None:
     """Before any search or judging: compare new ideas with the day's obvious ones."""
     release_unchecked(conn)
+    conn.commit()   # even when it changed nothing, the UPDATE opened a write transaction
     ids = [r[0] for r in conn.execute(
         "SELECT id FROM ideas WHERE obvious_checked = 0 AND status = 'spark' ORDER BY id LIMIT 12")]
     if not ids or not brain.may_plan(conn, "obvious_check", now, 3, 6):
@@ -636,7 +637,10 @@ def _neutral(conn: sqlite3.Connection, idea: sqlite3.Row) -> dict:
         "WHERE x.idea_id = ?", (idea["id"],)).fetchall()
     cands = [c for c in brain.json_list(idea["candidates"]) if isinstance(c, dict)]
     log = [e for e in brain.json_list(idea["search_log"]) if isinstance(e, dict)]
-    return {
+    own = {"note": "The builder's own idea. It cites no stories: take your evidence from your web "
+                   "search and the numbered results, and judge obviousness without them."} \
+        if idea["lens"] == OWN else {}
+    return own | {
         "id": idea["id"], "what": idea["build"], "for_whom": idea["who"], "problem": idea["problem"],
         "claimed_why_now": idea["why_now"], "first_slice": idea["first_slice"],
         "cited_stories": [{"id": s["id"], "title": s["title"], "summary": s["brief"]} for s in stories],
@@ -774,6 +778,45 @@ class Judge:
         surface(conn, stamp[:10])
 
 
+OWN = "own"   # the lens of an idea the reader typed in, not one that was generated
+
+
+def add_own(conn: sqlite3.Connection, title, what, who, problem, now: datetime) -> tuple[int | None, str]:
+    """Put an idea of the reader's own through the same prior-art search and sceptical
+    review as a generated one. Returns (id, "") or (None, why not).
+
+    It skips the obviousness comparison (that exists to throw away the model's lazy ideas,
+    not the reader's), cites no stories, and never takes one of the day's spark slots. The
+    search queries are cut from the reader's own words, so accepting an idea needs no model.
+    """
+    title, what = brain.as_str(title, 120), brain.as_str(what, 600)
+    who, problem = brain.as_str(who, 200), brain.as_str(problem, 400)
+    if not title or not what:
+        return None, "an idea needs a name and a line on what it is"
+    waiting = conn.execute(f"SELECT count(*) FROM ideas WHERE lens = ? AND judged_at IS NULL "
+                           f"AND status IN {novelty.OPEN}", (OWN,)).fetchone()[0]
+    if waiting >= tuning.IDEA_OWN_WAITING:
+        return None, f"{waiting} of your ideas are still waiting for the reviewer, which runs a few times a day"
+    queries = [q for q in (title, what, f"{title} {who}" if who else "", problem) if q]
+    stamp = iso(now)
+    same = conn.execute("SELECT id, judged_at, fit FROM ideas WHERE lens = ? AND lower(title) = lower(?) "
+                        "AND status != 'killed'", (OWN, title)).fetchone()
+    if same is not None and same["judged_at"] is not None and same["fit"] is None:
+        # The reviewer closed it without a verdict. Entering it again is how it is retried:
+        # with the words as they are now, searched afresh.
+        conn.execute(
+            "UPDATE ideas SET pitch = ?, build = ?, problem = ?, who = ?, queries = ?, status = 'spark', "
+            "searched_at = NULL, judged_at = NULL, candidates = '[]', search_log = '[]', objection = '', "
+            "updated_at = ? WHERE id = ?", (what, what, problem, who, json.dumps(queries), stamp, same["id"]))
+        return same["id"], ""
+    if same is not None:
+        return None, "you already have an idea with this name"
+    return conn.execute(
+        "INSERT INTO ideas (title, pitch, problem, who, build, lens, obviousness, queries, obvious_checked, "
+        "created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?)",
+        (title, what, problem, who, what, OWN, json.dumps(queries), stamp, stamp)).lastrowid, ""
+
+
 def surface(conn: sqlite3.Connection, day: str) -> list[int]:
     """Mark the day's best judged ideas as sparks: at most a few, never a flood, and none
     on a day when nothing is good enough."""
@@ -784,8 +827,8 @@ def surface(conn: sqlite3.Connection, day: str) -> list[int]:
     rows = conn.execute(
         "SELECT id, fit, obviousness, judge_obviousness, crowdedness FROM ideas "
         "WHERE fit IS NOT NULL AND surfaced_on IS NULL AND status = 'spark' AND judged_at >= ? "
-        "AND coalesce(judge_obviousness, 0) <= ? AND fit >= ?",
-        (f"{day}T00:00:00Z", tuning.IDEA_JUDGE_OBVIOUS_MAX, tuning.IDEA_MIN_FIT_TO_SURFACE)).fetchall()
+        "AND coalesce(judge_obviousness, 0) <= ? AND fit >= ? AND lens != ?",   # the reader's own are always shown
+        (f"{day}T00:00:00Z", tuning.IDEA_JUDGE_OBVIOUS_MAX, tuning.IDEA_MIN_FIT_TO_SURFACE, OWN)).fetchall()
     # The reviewer's view of how obvious an idea is counts as much as the author's own:
     # whichever is harsher is used.
     ranked = sorted(rows, key=lambda r: (-spark_rank(
@@ -801,11 +844,17 @@ def plan_judging(conn: sqlite3.Connection, now: datetime) -> int | None:
     if not brain.may_plan(conn, "judge_ideas", now, tuning.IDEA_JUDGE_GAP_MINUTES,
                           tuning.IDEA_JUDGE_DAILY_CAP):
         return None
-    if conn.execute("SELECT 1 FROM ideas WHERE searched_at IS NULL AND status = 'spark'").fetchone():
+    ready = f"judged_at IS NULL AND searched_at IS NOT NULL AND status IN {novelty.OPEN}"
+    own_ready = conn.execute(f"SELECT 1 FROM ideas WHERE lens = ? AND {ready}", (OWN,)).fetchone()
+    # Generated ideas are reviewed together, once all of them have been searched. An idea of
+    # the reader's own does not wait for that.
+    if not own_ready and conn.execute(
+            f"SELECT 1 FROM ideas WHERE searched_at IS NULL AND (status = 'spark' OR "
+            f"(obvious_checked = 1 AND status IN {novelty.OPEN}))").fetchone():
         return None  # searches still running
     ids = [r[0] for r in conn.execute(
-        "SELECT id FROM ideas WHERE judged_at IS NULL AND searched_at IS NOT NULL AND status = 'spark' "
-        "ORDER BY id LIMIT ?", (tuning.IDEA_JUDGE_BATCH,))]
+        f"SELECT id FROM ideas WHERE {ready} ORDER BY (lens != ?), id LIMIT ?",
+        (OWN, tuning.IDEA_JUDGE_BATCH))]   # the reader's own go first
     if not ids:
         return None
     return brain.enqueue(conn, "judge_ideas", {"idea_ids": ids, "now": iso(now)}, tuning.LLM_STRONG,
@@ -827,9 +876,12 @@ def set_status(conn: sqlite3.Connection, idea_id: int, status: str, reason: str,
         active = conn.execute("SELECT count(*) FROM ideas WHERE status = 'validating'").fetchone()[0]
         if active >= tuning.IDEA_VALIDATING_LIMIT:
             return f"already validating {active} ideas; finish, park or kill one first"
-    conn.execute("UPDATE ideas SET status = ?, kill_reason = ?, updated_at = ? WHERE id = ?",
+    # Keeping an idea is the reader's call: it is no longer held back for the obviousness
+    # check, so it still gets its search and review.
+    conn.execute("UPDATE ideas SET status = ?, kill_reason = ?, updated_at = ?, "
+                 "obvious_checked = max(obvious_checked, ?) WHERE id = ?",
                  (status, " ".join(reason.split())[:300] if status in ("killed", "parked") else "",
-                  iso(now), idea_id))
+                  iso(now), int(status in ("thesis", "validating", "started")), idea_id))
     return ""
 
 

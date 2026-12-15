@@ -465,3 +465,19 @@ def test_brief_and_learn_endpoints_answer_even_when_empty():
     conn.commit()
     brief = client.get("/api/brief").json()["brief"]
     assert brief["headline"] == "H" and brief["themes"][0]["stories"] == [{"id": 1, "title": "Story 1 about tariffs"}]
+
+
+def test_an_idea_of_your_own_is_accepted_listed_and_refused_twice():
+    client = with_ideas()
+    mine = {"title": "Chapter dues by text", "what": "Members pay chapter dues from a text link.",
+            "who": "treasurers", "problem": ""}
+    r = client.post("/api/ideas", json=mine)
+    assert r.status_code == 201
+    listed = next(i for i in client.get("/api/ideas").json()["ideas"] if i["id"] == r.json()["id"])
+    assert (listed["lens"], listed["status"], listed["searched"], listed["judged"]) == ("own", "spark", False, False)
+    assert listed["pitch"] == mine["what"] and listed["stories"] == [] and listed["surfaced_on"] is None
+    again = client.post("/api/ideas", json=mine)
+    assert again.status_code == 409 and "already have an idea" in again.json()["detail"]
+    assert client.post("/api/ideas", json={"title": "No description"}).status_code == 422
+    assert client.post("/api/ideas", json=mine | {"title": "x" * 121}).status_code == 422
+    assert client.post("/api/ideas", json=mine | {"title": "   "}).status_code == 409

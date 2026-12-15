@@ -4,7 +4,7 @@ import asyncio
 import pytest
 from datetime import timedelta
 
-from mynews import tuning
+from mynews import tuning, worker
 from mynews.fetch import FetchResult
 from mynews.sources import Source
 from mynews.timeutil import iso, parse
@@ -217,3 +217,88 @@ def test_a_request_raised_while_ranking_is_not_lost_and_an_empty_pass_leaves_no_
     monkeypatch.setattr(worker.ranker, "tick", lambda c, n: 0)
     worker.rank_if_due(conn, NOW + timedelta(seconds=tuning.RANK_MIN_GAP_SECONDS))
     assert conn.execute("SELECT count(*) FROM kv WHERE key = 'rank_dirty'").fetchone()[0] == 0
+
+
+class NoNetwork:
+    async def get(self, url, etag=None, last_modified=None, **kw) -> FetchResult:
+        return FetchResult("HTTP 503")
+
+    async def page_title(self, url) -> str:
+        return ""
+
+
+def never_called(*a, **kw):
+    raise AssertionError("no model call was expected")
+
+
+def test_a_quiet_maintenance_pass_does_not_sit_on_the_write_lock():
+    """The app writes through its own connection. If the worker ends a pass inside a
+    transaction it keeps SQLite's one write lock while it sleeps, and every tap waits."""
+    conn = memory_db()
+    asyncio.run(worker.maintain(conn, NoNetwork(), FakeEmbedder(), NOW, never_called))
+    assert not conn.in_transaction
+    # An idea waiting for its obviousness check, on a day with no baseline to check against:
+    # the planner releases it with an UPDATE. That write must be committed too.
+    conn.execute("INSERT INTO ideas (title, pitch, created_at, updated_at) VALUES ('T', 'P', ?, ?)",
+                 (iso(NOW), iso(NOW)))
+    conn.commit()
+    asyncio.run(worker.maintain(conn, NoNetwork(), FakeEmbedder(), NOW, never_called))
+    assert not conn.in_transaction
+    assert conn.execute("SELECT obvious_checked FROM ideas").fetchone()[0] == 1
+
+
+def test_a_step_that_forgets_to_commit_is_committed_and_one_that_fails_is_undone(monkeypatch):
+    conn = memory_db()
+
+    def forgetful(c, now):
+        c.execute("INSERT INTO kv (key, value) VALUES ('left_open', '1')")
+
+    def broken(c, now):
+        c.execute("INSERT INTO kv (key, value) VALUES ('half_done', '1')")
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(worker.triage, "plan", forgetful)
+    monkeypatch.setattr(worker.merge, "plan", broken)
+    asyncio.run(worker.maintain(conn, NoNetwork(), FakeEmbedder(), NOW, never_called))
+    assert not conn.in_transaction
+    keys = {r[0] for r in conn.execute("SELECT key FROM kv")}
+    assert "left_open" in keys and "half_done" not in keys
+
+
+@pytest.mark.parametrize("planner", ["plan_baseline", "plan_generation", "plan_obvious_check", "plan_judging"])
+def test_no_idea_planner_returns_inside_a_transaction(planner):
+    from mynews import ideas
+    conn = memory_db()
+    conn.execute("INSERT INTO ideas (title, pitch, created_at, updated_at) VALUES ('T', 'P', ?, ?)",
+                 (iso(NOW), iso(NOW)))
+    conn.commit()
+    getattr(ideas, planner)(conn, NOW)
+    assert not conn.in_transaction
+
+
+def test_the_worker_never_waits_on_the_network_while_holding_the_write_lock():
+    conn = memory_db()
+    for n in range(tuning.CONCEPTS_PER_TICK):
+        conn.execute("INSERT INTO concepts (key, name) VALUES (?, ?)", (f"concept {n}", f"Concept {n}"))
+    conn.execute("INSERT INTO ideas (title, pitch, queries, obvious_checked, created_at, updated_at) "
+                 "VALUES ('T', 'P', '[\"dues by text\", \"chapter treasurer\"]', 1, ?, ?)", (iso(NOW), iso(NOW)))
+    conn.commit()
+
+    class Watching:
+        calls = 0
+
+        async def get(self, url, etag=None, last_modified=None, **kw) -> FetchResult:
+            assert not conn.in_transaction, f"waiting on {url} inside a write transaction"
+            Watching.calls += 1
+            if "wikipedia" in url:
+                return FetchResult("ok", b'{"query": {"pages": [{"title": "T", "extract": "An explanation.", '
+                                         b'"fullurl": "https://en.wikipedia.org/wiki/T"}]}}')
+            return FetchResult("ok", b'{"hits": [], "items": []}')
+
+    asyncio.run(worker.maintain(conn, Watching(), FakeEmbedder(), NOW, never_called))
+    assert not conn.in_transaction
+    assert Watching.calls >= tuning.CONCEPTS_PER_TICK + 2                      # every lookup and search ran
+    assert conn.execute("SELECT count(*) FROM concepts WHERE checked_at IS NULL").fetchone()[0] == 0
+    assert conn.execute("SELECT count(*) FROM concepts WHERE wiki_url IS NOT NULL").fetchone()[0] \
+        == tuning.CONCEPTS_PER_TICK
+    assert conn.execute("SELECT searched_at FROM ideas").fetchone()[0] == iso(NOW)

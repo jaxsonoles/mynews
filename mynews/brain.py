@@ -206,9 +206,13 @@ def may_plan(conn: sqlite3.Connection, kind: str, now: datetime, gap_minutes: fl
     if conn.execute("SELECT 1 FROM llm_jobs WHERE kind = ? AND status IN ('queued', 'running')",
                     (kind,)).fetchone():
         return False
-    row = conn.execute("SELECT count(*) AS today, max(created_at) AS last FROM llm_jobs "
-                       "WHERE kind = ? AND created_at >= ?", (kind, day_start(now))).fetchone()
-    if row["today"] >= daily_cap:
+    row = conn.execute("SELECT count(*) AS today, max(created_at) AS last, "
+                       "coalesce(sum(status = 'failed' AND error = 'interrupted'), 0) AS cut_short "
+                       "FROM llm_jobs WHERE kind = ? AND created_at >= ?", (kind, day_start(now))).fetchone()
+    # One job a day that a restart cut short does not use up its kind's cap: a deploy must
+    # not cost a day's review. Only one, so a crash loop is still bounded, and the call it
+    # made still counts against the model's budget.
+    if row["today"] - min(row["cut_short"], 1) >= daily_cap:
         return False
     return not (row["last"] and row["last"] > iso(now - timedelta(minutes=gap_minutes)))
 

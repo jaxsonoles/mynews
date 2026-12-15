@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Fragment } from "react"
 
 import { IdeaCard } from "@/components/idea-card"
+import { OwnIdeaForm } from "@/components/own-idea-form"
 import { Notice, StoryList, StoryListSkeleton } from "@/components/story-list"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -30,7 +31,8 @@ export function Ideas() {
 
   const all = ideas.data?.ideas ?? []
   const today = new Date().toISOString().slice(0, 10)
-  const sparks = all.filter((i) => i.status === "spark")
+  const mine = all.filter((i) => i.status === "spark" && i.lens === "own")
+  const sparks = all.filter((i) => i.status === "spark" && i.lens !== "own")
   const by = (status: Idea["status"]) => all.filter((i) => i.status === status)
 
   return (
@@ -43,6 +45,8 @@ export function Ideas() {
       </TabsList>
 
       <TabsContent value="sparks">
+        <OwnIdeaForm />
+        <Group title="Yours" hint="Checked the same way as the generated ones." ideas={mine} />
         {ideas.isPending ? (
           <StoryListSkeleton rows={3} />
         ) : ideas.isError ? (

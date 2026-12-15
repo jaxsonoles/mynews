@@ -22,6 +22,7 @@ const LENS: Record<string, string> = {
   need: "From one person's need",
   two_steps: "Two steps from the news",
   transplant: "Borrowed mechanism",
+  own: "Your idea",
 }
 const DIMENSION: Record<string, string> = {
   why_now: "Why now",
@@ -68,7 +69,9 @@ export function IdeaCard({ idea }: { idea: Idea }) {
         {crowd ? (
           <Badge variant={crowd.variant}>{crowd.label}</Badge>
         ) : (
-          <Badge variant="outline">Not yet checked</Badge>
+          <Badge variant="outline">
+            {idea.searched ? "Searched, waiting for the reviewer" : "Not yet checked"}
+          </Badge>
         )}
         {idea.lens && <Badge variant="outline">{LENS[idea.lens]}</Badge>}
         {idea.fit != null && <span className="tabular-nums">Fit {idea.fit.toFixed(1)} / 5</span>}
@@ -88,7 +91,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
         </p>
       )}
 
-      <div className="text-sm">
+      <div className="text-sm" hidden={!idea.why_now && idea.stories.length === 0}>
         <span className="font-medium">Why now. </span>
         {idea.why_now}
         <ul className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
@@ -246,8 +249,11 @@ export function IdeaCard({ idea }: { idea: Idea }) {
               </>
             ) : (
               <p className="text-muted-foreground">
-                Not yet searched for existing versions or scored. That happens within a few minutes of
-                generation.
+                {(idea.objection &&
+                  idea.objection + (idea.lens === "own" ? " Enter it again under the same name to retry." : "")) ||
+                  (idea.searched
+                    ? `${idea.searches.run} index searches found ${idea.searches.results} results to go through. The reviewer, which also searches the web, runs a few times a day: on a busy day that can mean tomorrow.`
+                    : "Not yet searched for existing versions or scored. The search starts within a minute or two.")}
               </p>
             )}
           </div>
