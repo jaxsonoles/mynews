@@ -5,7 +5,7 @@ import math
 from datetime import timedelta
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 from mynews import brain, ideas, merge, novelty, tuning
@@ -784,3 +784,74 @@ def test_the_brief_shows_the_search_log_and_survives_damaged_fields():
         assert part in text, part
     conn.execute("UPDATE ideas SET scores = 'not json', neighbours = '{\"a\": 1}', gates = '7', search_log = 'x'")
     assert "## Assessment" in ideas.brief_markdown(conn, conn.execute("SELECT * FROM ideas").fetchone())
+
+
+# --- the reader's own ideas --------------------------------------------------
+
+def own(conn, title="Chapter dues by text", what="Members pay chapter dues from a text message link.", **kw):
+    return ideas.add_own(conn, title, what, kw.get("who", "chapter treasurers"), kw.get("problem", ""), NOW)
+
+
+@given(st.one_of(st.text(max_size=700), junk), st.one_of(st.text(max_size=700), junk),
+       st.one_of(st.text(max_size=300), junk), st.one_of(st.text(max_size=500), junk))
+@example("t " * 300, "w " * 500, "x " * 200, "p " * 400)
+def test_anything_typed_as_an_own_idea_is_stored_bounded_or_refused_with_a_reason(title, what, who, problem):
+    conn = world()
+    idea_id, refused = ideas.add_own(conn, title, what, who, problem, NOW)
+    assert (idea_id is None) == bool(refused)
+    wordless = not (isinstance(title, str) and title.split() and isinstance(what, str) and what.split())
+    if wordless:
+        assert idea_id is None and conn.execute("SELECT count(*) FROM ideas").fetchone()[0] == 0
+        return
+    row = conn.execute("SELECT * FROM ideas WHERE id = ?", (idea_id,)).fetchone()
+    assert 0 < len(row["title"]) <= 120 and 0 < len(row["pitch"]) <= 600 and row["build"] == row["pitch"]
+    assert len(row["who"]) <= 200 and len(row["problem"]) <= 400
+    assert (row["lens"], row["status"], row["obvious_checked"], row["surfaced_on"]) == ("own", "spark", 1, None)
+    queries = json.loads(row["queries"])
+    assert queries and all(isinstance(q, str) and q for q in queries)
+    assert len(novelty.plan_queries(queries)) <= 9
+
+
+def test_an_own_idea_is_searched_from_the_readers_words_reviewed_first_and_takes_no_spark_slot():
+    conn = searched(n_ideas=6)                       # generated ideas already waiting for the reviewer
+    generated = conn.execute("SELECT count(*) FROM ideas").fetchone()[0]
+    assert generated >= tuning.IDEA_JUDGE_BATCH > tuning.IDEA_SPARKS_PER_DAY
+    mine, refused = own(conn)
+    assert mine == generated + 1 and refused == ""
+    assert ideas.plan_obvious_check(conn, NOW) is None                         # never compared with the lazy ideas
+    assert ideas.plan_judging(conn, NOW) is None                               # its search has not run yet
+    assert asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW)) == mine
+    log = json.loads(conn.execute("SELECT search_log FROM ideas WHERE id = ?", (mine,)).fetchone()[0])
+    typed = set("chapter dues by text members pay from a message link treasurers".split())
+    assert log and all(set(e["query"].split()) <= typed for e in log)          # only the reader's own words
+    job = ideas.plan_judging(conn, NOW)
+    asked = json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (job,)).fetchone()[0])["idea_ids"]
+    assert asked[0] == mine and len(asked) == tuning.IDEA_JUDGE_BATCH          # ahead of the queue
+    shown = {i["id"]: i for i in json.loads(ideas.Judge().build(conn, {"idea_ids": asked})[0])["ideas"]}
+    assert "own idea" in shown[mine]["note"] and shown[mine]["cited_stories"] == []
+    assert shown[mine]["what"].startswith("Members pay") and "note" not in shown[asked[1]]
+    rows = {r["id"]: r for r in judge(conn, *[verdict(i) for i in asked], ids=asked)}
+    assert rows[mine]["judged_at"] and rows[mine]["crowdedness"] and rows[mine]["fit"] is not None
+    # It cites no stories, so a score that leans on "story 1" has nothing behind it and gets no credit.
+    assert json.loads(rows[mine]["scores"])["why_now"] == {"score": 2, "evidence": "unknown"}
+    assert rows[mine]["surfaced_on"] is None
+    assert sum(1 for r in rows.values() if r["surfaced_on"]) == tuning.IDEA_SPARKS_PER_DAY   # every slot to a generated idea
+    # Even as the best idea on a day with every slot free, it is shown under "Yours", not as a spark.
+    conn.execute("UPDATE ideas SET surfaced_on = NULL")
+    conn.execute("UPDATE ideas SET fit = 4.9, judge_obviousness = 0 WHERE id = ?", (mine,))
+    chosen = ideas.surface(conn, iso(NOW)[:10])
+    assert len(chosen) == tuning.IDEA_SPARKS_PER_DAY and mine not in chosen
+    assert "Chapter dues by text" in ideas.brief_markdown(conn, rows[mine])
+
+
+def test_own_ideas_cannot_pile_up_or_repeat_but_a_killed_name_can_be_tried_again():
+    conn = world()
+    for i in range(tuning.IDEA_OWN_WAITING):
+        assert own(conn, title=f"Idea number {i}")[0]
+    idea_id, refused = own(conn, title="One more")
+    assert idea_id is None and "waiting for the reviewer" in refused
+    conn.execute("UPDATE ideas SET judged_at = ? WHERE id = 1", (iso(NOW),))    # one was reviewed: room again
+    assert own(conn, title="IDEA NUMBER 3") == (None, "you already have an idea with this name")
+    assert ideas.set_status(conn, 4, "killed", "exists already", NOW) == ""
+    assert own(conn, title="Idea number 3")[0]
+    assert own(conn, title="  ", what="x") == (None, "an idea needs a name and a line on what it is")

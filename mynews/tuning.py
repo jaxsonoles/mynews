@@ -123,6 +123,7 @@ IDEA_MIN_FIT_TO_SURFACE = 2.5     # below this an idea is listed but never put f
 IDEA_JUDGE_OBVIOUS_MAX = 70       # the reviewer rating an idea above this keeps it off the shortlist
 IDEA_MIN_DRAFTS = 8                # with fewer drafts the "discard the obvious half" rule cannot be checked
 IDEA_CANDIDATES_MAX = 36
+IDEA_OWN_WAITING = 5              # the reader's own ideas that may wait for a review at once
 
 # Reader.
 READER_PREFETCH_PER_TICK = 2      # articles fetched ahead per worker pass, for stories on Top

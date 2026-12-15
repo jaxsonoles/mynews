@@ -14,7 +14,7 @@ iPhone, use Share → Add to Home Screen to install it as an app.
 |---|---|
 | **Top** | A written brief of the day's few themes, each linked to the stories it rests on, then about 20 stories chosen for you: how well a story fits your profile, how much it matters, and how fresh it is. A few slots are deliberately from outside your interests and say so. |
 | **Recent** | Everything, newest first, updating live. Filter by AI, Labs, Analysis, Papers, Code, World or Signals. |
-| **Ideas** | Project ideas generated from the day's stories, each checked against what already exists. Keep, park or kill them; download a one-page brief to start from. |
+| **Ideas** | Project ideas generated from the day's stories, each checked against what already exists. Keep, park or kill them; download a one-page brief to start from. You can also type in an idea of your own and get the same search and review. |
 | **Learn** | The concepts that keep coming up this week with a plain explanation, which kinds of change are gathering day by day, and the news that touches each open problem in your profile. |
 | **Saved** | Stories you kept. |
 | **Search** | Every story collected. |
@@ -111,5 +111,8 @@ Data lives in `data/` (not in git): the SQLite database and the embedding model.
 - The reader cannot open paywalled articles or Google News redirect links; it falls
   back to another outlet or the summary.
 - The trust list is an editable starting point, not a verdict on any outlet.
+- An idea of your own waits for the next review run. There are at most three a day, so
+  on a busy day the verdict comes the next day. Its keywords are sent to Hacker News
+  and GitHub search, and the reviewer searches the web.
 - Idea scores are a first filter. The first step on any idea is the cheapest
   real-world test it suggests.

@@ -53,6 +53,13 @@ class IdeaPatch(BaseModel):
     reason: str = Field(default="", max_length=300)
 
 
+class IdeaIn(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    what: str = Field(min_length=1, max_length=600)
+    who: str = Field(default="", max_length=200)
+    problem: str = Field(default="", max_length=400)
+
+
 class EventIn(BaseModel):
     kind: str = Field(pattern=r"^(open|video|read)$")
     story_id: int
@@ -138,6 +145,7 @@ def idea_json(conn: sqlite3.Connection, r: sqlite3.Row) -> dict:
         "twist": r["twist"], "chain": r["chain"], "lens": r["lens"],
         "obviousness": max(r["obviousness"], r["judge_obviousness"] or 0), "status": r["status"],
         "kill_reason": r["kill_reason"], "created_at": r["created_at"], "surfaced_on": r["surfaced_on"],
+        "searched": r["searched_at"] is not None,
         "judged": r["judged_at"] is not None and r["fit"] is not None, "crowdedness": r["crowdedness"],
         "neighbours": brain.json_list(r["neighbours"]), "scores": brain.json_dict(r["scores"]),
         "gates": brain.json_list(r["gates"]), "objection": r["objection"],
@@ -395,6 +403,15 @@ def create_app(cfg: Config | None = None) -> FastAPI:
                 "last_run": brain.json_dict(last[0]) if last else None,
                 "limits": {"sparks_per_day": tuning.IDEA_SPARKS_PER_DAY,
                            "validating": tuning.IDEA_VALIDATING_LIMIT}}
+
+    @app.post("/api/ideas", status_code=201)
+    def add_idea(body: IdeaIn, conn: sqlite3.Connection = Depends(db)) -> dict:
+        """An idea of the reader's own, to be searched for and reviewed like a generated one."""
+        idea_id, refused = ideas.add_own(conn, body.title, body.what, body.who, body.problem, utcnow())
+        if idea_id is None:
+            raise HTTPException(409, refused)
+        conn.commit()
+        return {"id": idea_id}
 
     @app.patch("/api/ideas/{idea_id}")
     def patch_idea(idea_id: int, body: IdeaPatch, conn: sqlite3.Connection = Depends(db)) -> dict:
