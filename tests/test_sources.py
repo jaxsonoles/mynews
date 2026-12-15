@@ -132,3 +132,15 @@ def test_every_enabled_source_in_the_registry_has_a_parser():
         assert s.cluster in ("embed", "exact")
         if s.enabled:
             assert (s.parser or s.kind) in PARSERS, s.id
+
+
+def test_techmeme_items_point_at_the_article_not_at_techmeme():
+    body = b"""<?xml version="1.0"?><rss version="2.0"><channel><item><title>A headline</title>
+<link>https://www.techmeme.com/261215/p9#a261215p9</link><guid>t9</guid>
+<description>&lt;a href="https://thenewstack.io/muse-ember/"&gt;&lt;img src="http://www.techmeme.com/i9.jpg"/&gt;&lt;/a&gt;
+&lt;a href="https://www.techmeme.com/261215/p9"&gt;permalink&lt;/a&gt; text</description></item>
+<item><title>No outside link</title><link>https://www.techmeme.com/261215/p10</link><guid>t10</guid>
+<description>plain</description></item></channel></rss>"""
+    items = parse(src("feed", url="https://www.techmeme.com/feed.xml"), body)
+    assert [i.url for i in items] == ["https://thenewstack.io/muse-ember/", "https://www.techmeme.com/261215/p10"]
+    assert [i.ext_id for i in items] == ["t9", "t10"]

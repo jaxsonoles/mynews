@@ -59,6 +59,8 @@ LLM_PAUSE_HOURS_AUTH = 12.0   # after a login problem: needs a human
 
 # Ranking. Starting values from docs/PLAN.md §6; none are calibrated yet.
 RANK_WINDOW_HOURS = 72.0          # stories scored for Top
+RANK_MIN_GAP_SECONDS = 60         # after new items arrive
+RANK_MAX_GAP_SECONDS = 300        # with nothing new: time decay alone moves scores slowly
 IMPACT_WEIGHTS = {"coverage": 0.35, "velocity": 0.20, "social": 0.20, "significance": 0.25}
 IMPACT_COVERAGE_FULL = 8          # outlets at which coverage saturates
 IMPACT_SOCIAL_FULL = 1000         # points at which social saturates
@@ -100,8 +102,18 @@ IDEA_MIN_SIGNAL_STORIES = 12      # do not generate from a thin day
 IDEA_STORIES_PER_CALL = 28
 IDEAS_PER_CALL = 6
 IDEA_LENS_GAP_HOURS = 5           # between two generation calls
-IDEA_DUPLICATE_COS = 0.93         # an idea this close to an existing one is dropped
+IDEA_DUPLICATE_COS = 0.87         # an idea this close to an existing one is dropped. Measured
+                                  # 2026-12-15 on the first six live ideas: rewordings scored
+                                  # 0.91-0.92, the closest pair of distinct ideas 0.81.
 IDEA_SPARKS_PER_DAY = 3
 IDEA_VALIDATING_LIMIT = 3
 IDEA_JUDGE_BATCH = 6
+IDEA_JUDGE_GAP_MINUTES = 20
+IDEA_JUDGE_DAILY_CAP = 3
+IDEA_MIN_DRAFTS = 8                # with fewer drafts the "discard the obvious half" rule cannot be checked
 IDEA_CANDIDATES_MAX = 36
+
+# Reader.
+READER_PREFETCH_PER_TICK = 2      # articles fetched ahead per worker pass, for stories on Top
+ARTICLE_RETENTION_DAYS = 30       # cached article text is dropped after this, unless saved
+READ_SECONDS_FOR_INTEREST = 30    # reading this long counts as mild interest

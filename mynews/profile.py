@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from . import tuning
+from . import brain, tuning
 from .cluster import pack, unpack
 from .embed import Embedder
 from .timeutil import iso
@@ -64,11 +64,7 @@ def seed(conn: sqlite3.Connection, path: Path, now: datetime) -> int:
 
 def meta(conn: sqlite3.Connection) -> dict:
     row = conn.execute("SELECT value FROM kv WHERE key = 'profile_meta'").fetchone()
-    try:
-        value = json.loads(row[0]) if row else {}
-    except ValueError:
-        value = {}
-    return value if isinstance(value, dict) else {}
+    return brain.json_dict(row[0] if row else None)
 
 
 def embed_pending(conn: sqlite3.Connection, embedder: Embedder) -> int:
@@ -166,7 +162,6 @@ class Review:
         return json.dumps(body, ensure_ascii=False), REVIEW_SYSTEM, REVIEW_SCHEMA
 
     def apply(self, conn: sqlite3.Connection, payload: dict, data: dict) -> None:
-        from . import brain
         from .timeutil import now as utcnow
 
         for item in brain.as_dict_list(data.get("suggestions"), 5):
@@ -178,10 +173,10 @@ class Review:
 
 
 def plan_review(conn: sqlite3.Connection, now: datetime) -> int | None:
-    from . import brain
-
     last = conn.execute("SELECT max(created_at) FROM llm_jobs WHERE kind = 'profile_review'").fetchone()[0]
     if last and last > iso(now - timedelta(days=REVIEW_EVERY_DAYS)):
+        return None
+    if not brain.may_plan(conn, "profile_review", now, 60, 1):
         return None
     feedback = conn.execute(
         "SELECT (SELECT count(*) FROM stories WHERE vote != 0 OR dismissed = 1) + "

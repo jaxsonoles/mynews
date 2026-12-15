@@ -17,13 +17,30 @@ from mynews.timeutil import iso
 from .conftest import NOW
 
 
+_shared: dict = {}
+_TABLES = ("idea_stories", "ideas", "articles", "merge_candidates", "concepts", "profile_entries",
+           "llm_jobs", "kv", "events", "saved", "items", "stories", "sources")
+
+
 def make(stories: list[tuple[int, str]]):
-    """A fresh app over a temp database holding one story per (minutes_ago, lane)."""
-    tmp = tempfile.TemporaryDirectory()
-    cfg = Config(db_path=Path(tmp.name) / "t.db", sources_path=Path("x"),
-                 profile_seed=Path("x"), model_cache=Path("x"),
-                 frontend_dist=Path(tmp.name) / "none", host="127.0.0.1", port=0, user_agent="t")
-    conn = open_db(cfg.db_path)
+    """The app over a temp database holding one story per (minutes_ago, lane).
+
+    The app and its database are created once and emptied on each call: building a
+    FastAPI app per Hypothesis example was a quarter of the suite's runtime.
+    """
+    if not _shared:
+        tmp = tempfile.TemporaryDirectory()
+        cfg = Config(db_path=Path(tmp.name) / "t.db", sources_path=Path("x"),
+                     profile_seed=Path("x"), model_cache=Path("x"),
+                     frontend_dist=Path(tmp.name) / "none", host="127.0.0.1", port=0, user_agent="t")
+        client = TestClient(create_app(cfg))
+        client.__enter__()          # run the app's lifespan once, for the reader's fetcher
+        client.tmp = tmp            # tests reach the database through client.tmp.name
+        _shared.update(cfg=cfg, client=client)
+    conn = open_db(_shared["cfg"].db_path)
+    for table in _TABLES:
+        conn.execute(f"DELETE FROM {table}")
+    conn.execute("INSERT INTO items_fts (items_fts) VALUES ('rebuild')")
     conn.execute("INSERT INTO sources (id, lane, kind, url, every_min) VALUES ('s','ai','feed','u',5)")
     for n, (minutes, lane) in enumerate(stories, start=1):
         ts = iso(NOW - timedelta(minutes=minutes))
@@ -37,9 +54,7 @@ def make(stories: list[tuple[int, str]]):
                       f"Story {n} about tariffs", str(n), f"Summary {n} mentions ports", ts, ts))
     conn.commit()
     conn.close()
-    client = TestClient(create_app(cfg))
-    client.tmp = tmp  # keep the directory alive as long as the client
-    return client
+    return _shared["client"]
 
 
 story_sets = st.lists(st.tuples(st.integers(0, 30), st.sampled_from(["ai", "world", "papers"])),
@@ -322,7 +337,9 @@ def test_ideas_list_surfaced_first_then_by_fit_with_their_search_record():
     body = with_ideas().get("/api/ideas").json()
     assert [i["id"] for i in body["ideas"]] == [2, 5, 4, 3, 1]
     first = body["ideas"][0]
-    assert first["searches"] == {"run": 2, "failed": 1, "sources": ["GitHub", "npm"], "results": 1}
+    assert first["searches"] == {"run": 2, "failed": 1, "sources": ["GitHub", "npm"], "results": 1, "log": [
+        {"source": "GitHub", "query": None, "ok": True, "hits": 0},
+        {"source": "npm", "query": None, "ok": False, "hits": 0}]}
     assert first["stories"] == [{"id": 1, "title": "Story 1 about tariffs", "url": "https://ex.com/1"}]
     assert body["limits"] == {"sparks_per_day": 3, "validating": 3}
 
@@ -357,3 +374,48 @@ def test_the_signal_ledger_lists_only_visible_signal_stories():
     conn.execute("UPDATE stories SET dismissed = 1 WHERE id = 3")
     conn.commit()
     assert [s["id"] for s in client.get("/api/signals").json()["stories"]] == [2]
+
+
+# --- reader ----------------------------------------------------------------
+
+class OnePage:
+    def __init__(self, body):
+        self.body, self.urls = body, []
+
+    async def get(self, url, etag=None, last_modified=None):
+        from mynews.fetch import FetchResult
+        self.urls.append(url)
+        return FetchResult("ok", self.body.encode()) if self.body else FetchResult("HTTP 500")
+
+
+def test_a_story_can_be_read_in_the_app():
+    from .test_reader import ARTICLE
+    client = make([(5, "world")])
+    client.app.state.fetcher = pages = OnePage(ARTICLE)
+    body = client.get("/api/stories/1/read").json()
+    assert body["status"] == "ok" and body["title"] == "Ports reopen after strike" and body["words"] > 150
+    assert body["source"]["domain"] == "ex.com" and body["source"]["url"] == "https://ex.com/1"
+    assert all(set(b) == {"t", "x"} for b in body["blocks"]) and body["story"]["id"] == 1
+    assert body["outlets"] == [{"item_id": 1, "domain": "ex.com", "title": "Story 1 about tariffs"}]
+    client.get("/api/stories/1/read")
+    assert pages.urls == ["https://ex.com/1"]                 # cached after the first open
+    assert client.get("/api/stories/9/read").status_code == 404
+
+
+def test_an_unreadable_story_still_answers_with_its_summary():
+    client = make([(5, "world")])
+    client.app.state.fetcher = OnePage("")
+    body = client.get("/api/stories/1/read").json()
+    assert body["status"] == "unavailable" and body["blocks"] == [] and body["story"]["summary"]
+
+
+def test_reading_time_is_recorded_and_only_real_reading_counts_as_interest():
+    from mynews import ranker
+    client = make([(1, "ai"), (2, "ai"), (3, "ai")])
+    for story_id, seconds in ((1, 4), (2, 45)):
+        assert client.post("/api/events", json={"kind": "read", "story_id": story_id, "seconds": seconds}).status_code == 204
+    assert client.post("/api/events", json={"kind": "open", "story_id": 3}).status_code == 204
+    assert client.post("/api/events", json={"kind": "read", "story_id": 1, "seconds": -5}).status_code == 422
+    assert client.post("/api/events", json={"kind": "impression", "story_id": 1}).status_code == 422
+    conn = open_db(client.tmp.name + "/t.db")
+    assert ranker._opened(conn) == {2, 3}      # a four-second bounce is not interest

@@ -61,7 +61,11 @@ def _revive(conn: sqlite3.Connection, active: ActiveStories, story_id: int) -> N
 def load_active(conn: sqlite3.Connection, now: datetime) -> ActiveStories:
     cutoff = iso(now - timedelta(hours=tuning.CLUSTER_ACTIVE_HOURS))
     active = ActiveStories()
-    for r in conn.execute(_ACTIVE_ROW + "WHERE last_item_at >= ? AND n_vec > 0 AND merged_into IS NULL ORDER BY id", (cutoff,)):
+    # Sorted here, not in SQL: ORDER BY id makes SQLite walk the whole table by rowid
+    # instead of using the index on last_item_at.
+    rows = conn.execute(_ACTIVE_ROW + "WHERE last_item_at >= ? AND n_vec > 0 AND merged_into IS NULL",
+                        (cutoff,)).fetchall()
+    for r in sorted(rows, key=lambda r: r["id"]):
         _add_row(active, r)
     return active
 
@@ -196,7 +200,7 @@ def ingest(conn: sqlite3.Connection, src: Source, raw: list[RawItem], now: datet
              pub_iso, fetched, _web_extra(c.raw.extra),
              pack(c.vec) if c.vec is not None else None))
         _refresh_story(conn, c.story_id, pub_iso, c.vec if joins_sum else None)
-        if exact and c.story_id not in active.ids and c.published >= active_cutoff:
+        if exact and c.story_id not in active and c.published >= active_cutoff:
             _revive(conn, active, c.story_id)  # a fresh duplicate brought an old story back
         if c.matchable_title:
             batch_title.setdefault(c.key, c.story_id)

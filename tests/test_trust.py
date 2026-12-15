@@ -22,6 +22,10 @@ def test_tiers_examples():
     assert trust.trust("reuters.com") == trust.trust("cdc.gov") == trust.trust("ox.ac.uk") == trust.PRIMARY
     assert trust.trust("nytimes.com") == trust.MAJOR and trust.trust("arstechnica.com") == trust.SPECIALIST
     assert trust.trust("news.ycombinator.com") == trust.COMMUNITY
+    # Anyone can publish a repository or a model page: first-hand, but not established reporting.
+    assert trust.trust("github.com") == trust.trust("huggingface.co") == trust.COMMUNITY
+    assert trust.trust("github.blog") == trust.PRIMARY and trust.trust("arxiv.org") == trust.SPECIALIST
+    assert trust.label({"github.com"}) == "community"
     assert trust.trust("totally-real-news.biz") == trust.trust("") == trust.UNKNOWN
     assert trust.trust("notreuters.com") == trust.UNKNOWN  # a suffix match must be on a label boundary
 

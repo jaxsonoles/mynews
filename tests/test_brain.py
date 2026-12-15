@@ -231,14 +231,6 @@ def test_jobs_with_nothing_to_do_or_a_bad_result_never_crash_the_queue():
     assert brain.used_today(conn, "haiku", NOW) == 1  # only the job that reached the model
 
 
-def test_dedupe_blocks_a_second_queued_copy_but_not_a_later_one():
-    conn, h = memory_db(), Echo()
-    assert brain.enqueue(conn, "echo", {"n": 0}, "haiku", 1, NOW, dedupe="k") is not None
-    assert brain.enqueue(conn, "echo", {"n": 1}, "haiku", 1, NOW, dedupe="k") is None
-    drain(conn, {"echo": h})
-    assert brain.enqueue(conn, "echo", {"n": 2}, "haiku", 1, NOW, dedupe="k") is not None
-
-
 def test_unknown_models_have_no_budget():
     conn = memory_db()
     brain.enqueue(conn, "echo", {"n": 0}, "opus-max", 1, NOW)
@@ -247,7 +239,103 @@ def test_unknown_models_have_no_budget():
 
 def test_an_oversized_prompt_is_refused_before_spawning():
     with pytest.raises(BrainError):
-        brain.call("x" * (brain.MAX_PROMPT_CHARS + 1), "s", {}, "haiku")
+        brain.call("x" * (brain.MAX_PROMPT_BYTES + 1), "s", {}, "haiku")
+    with pytest.raises(BrainError):  # the cap is in bytes: three-byte characters count as three
+        brain.call("\u20ac" * (brain.MAX_PROMPT_BYTES // 3 + 1), "s", {}, "haiku")
+
+
+def test_the_prompt_travels_on_stdin_and_tools_are_off_unless_asked(monkeypatch):
+    seen = {}
+
+    def fake_run(args, **kw):
+        seen["args"], seen["input"], seen["cwd"] = args, kw.get("input"), kw.get("cwd")
+
+        class Proc:
+            returncode, stderr = 0, ""
+            stdout = envelope(structured_output={"ok": True})
+        return Proc()
+
+    monkeypatch.setattr(brain.subprocess, "run", fake_run)
+    brain.call("the prompt", "sys", {"type": "object"}, "haiku")
+    args = seen["args"]
+    assert seen["input"] == "the prompt" and "the prompt" not in args
+    assert args[args.index("--tools") + 1] == "" and "--allowedTools" not in args and "--bare" not in args
+    assert args[:2] == ["claude", "-p"] and "--no-session-persistence" in args
+    brain.call("p", "sys", {}, "sonnet", "WebSearch", 9)
+    args = seen["args"]
+    assert args[args.index("--tools") + 1] == args[args.index("--allowedTools") + 1] == "WebSearch"
+    assert args[args.index("--max-turns") + 1] == "9" and args[args.index("--permission-mode") + 1] == "dontAsk"
+
+
+@pytest.mark.parametrize("error,pauses", [(FileNotFoundError("claude"), True), (PermissionError("x"), True),
+                                          (OSError(7, "Argument list too long"), False)])
+def test_only_a_missing_cli_pauses_other_launch_failures_fail_the_one_job(monkeypatch, error, pauses):
+    def boom(*a, **kw):
+        raise error
+
+    monkeypatch.setattr(brain.subprocess, "run", boom)
+    with pytest.raises(BrainPaused if pauses else BrainError):
+        brain.call("p", "s", {}, "haiku")
+
+
+def test_a_call_is_counted_before_it_is_made_so_a_crash_cannot_repeat_it_for_free():
+    conn, h = memory_db(), Echo()
+    brain.enqueue(conn, "echo", {"n": 0}, "haiku", 1, NOW)
+    during = {}
+
+    def crashing(prompt, system, schema, model):
+        during["row"] = tuple(conn.execute("SELECT status, called FROM llm_jobs").fetchone())
+        during["used"] = brain.used_today(conn, "haiku", NOW)
+        raise KeyboardInterrupt  # the process dies mid-call
+
+    with pytest.raises(KeyboardInterrupt):
+        brain.run_next(conn, {"echo": h}, NOW, crashing)
+    assert during == {"row": ("running", 1), "used": 1}
+    # After the restart: counted, not queued, and not run again.
+    assert brain.run_next(conn, {"echo": h}, NOW, ok_caller) is None
+    assert brain.recover(conn, NOW) == 1 and brain.recover(conn, NOW) == 0
+    assert tuple(conn.execute("SELECT status, called, error FROM llm_jobs").fetchone()) == ("failed", 1, "interrupted")
+    assert brain.used_today(conn, "haiku", NOW) == 1 and h.applied == []
+
+
+@given(st.lists(st.sampled_from(["ok", "fail", "pause", "tick"]), max_size=60), st.integers(1, 120), st.integers(1, 6))
+def test_no_planner_can_outrun_its_gap_or_daily_cap_whatever_the_model_does(events, gap, cap):
+    """Each event is one worker pass a minute apart: plan if allowed, then run one job."""
+    conn, h = memory_db(), Echo()
+    planned = []
+
+    def caller(prompt, system, schema, model):
+        kind = state["kind"]
+        if kind == "fail":
+            raise BrainError("garbage")
+        if kind == "pause":
+            raise BrainPaused("limit", 0.01)
+        return ok_caller(prompt, system, schema, model)
+
+    state = {}
+    for minute, kind in enumerate(events):
+        now = NOW.replace(hour=0, minute=0) + timedelta(minutes=minute)
+        state["kind"] = kind
+        if brain.may_plan(conn, "echo", now, gap, cap):
+            brain.enqueue(conn, "echo", {"n": minute}, "haiku", 1, now)
+            planned.append(minute)
+        if kind != "tick":
+            brain.run_next(conn, {"echo": h}, now, caller)
+    assert len(planned) <= cap
+    assert all(b - a >= gap for a, b in zip(planned, planned[1:]))
+    assert conn.execute("SELECT count(*) FROM llm_jobs WHERE status IN ('queued', 'running')").fetchone()[0] <= 1
+
+
+def test_a_refused_call_is_not_counted_and_keeps_its_place():
+    conn, h = memory_db(), Echo()
+    brain.enqueue(conn, "echo", {"n": 0}, "haiku", 1, NOW)
+
+    def limited(*a):
+        raise BrainPaused("usage limit", 1.0)
+
+    assert brain.run_next(conn, {"echo": h}, NOW, limited) == "paused"
+    assert tuple(conn.execute("SELECT status, called, started_at FROM llm_jobs").fetchone()) == ("queued", 0, None)
+    assert brain.may_plan(conn, "echo", NOW + timedelta(hours=5), 1, 9) is False  # one is still waiting
 
 
 @given(json_values, st.integers(0, 12))

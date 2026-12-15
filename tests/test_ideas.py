@@ -8,38 +8,41 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from mynews import brain, ideas, novelty, tuning
+from mynews import brain, ideas, merge, novelty, tuning
 from mynews.fetch import FetchResult
 from mynews.timeutil import iso
 
 from .conftest import NOW, FakeEmbedder, add_source, memory_db
 
-json_values = st.recursive(
+junk = st.recursive(
     st.none() | st.booleans() | st.integers(-3, 60) | st.text(max_size=16),
-    lambda inner: st.lists(inner, max_size=5) | st.dictionaries(
-        st.sampled_from(["ideas", "id", "title", "pitch", "story_ids", "queries", "candidates", "n",
-                         "kind", "scores", "score", "evidence", "gates", "why_now", "fit",
-                         "dominant_incumbent", "obviousness", "hits", "items", "results", "objects"]),
-        inner, max_size=7), max_leaves=30)
+    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(
+        st.sampled_from(["ideas", "drafts", "id", "title", "pitch", "story_ids", "queries", "candidates",
+                         "n", "kind", "scores", "score", "evidence", "gates", "why_now", "web_found",
+                         "url", "name", "dominant_incumbent", "obviousness", "hits", "items"]),
+        inner, max_size=6), max_leaves=20)
 kinds = st.lists(st.sampled_from(ideas.KINDS), max_size=30)
 score = st.integers(1, 5)
 
 
 # --- scoring laws ----------------------------------------------------------
 
-@given(kinds, st.booleans(), score, st.integers(0, 12))
-def test_crowdedness_is_a_known_class_and_never_open_when_a_direct_match_exists(ks, dominant, why, searched):
-    c = ideas.crowdedness(ks, dominant, why, searched)
+@given(kinds, st.booleans(), score, st.integers(0, 12), st.integers(0, 3))
+def test_crowdedness_is_a_known_class_and_never_open_when_anything_was_found_or_named(
+        ks, dominant, why, searched, named):
+    c = ideas.crowdedness(ks, dominant, why, searched, named)
     assert c in ideas.CROWDEDNESS
-    if "direct" in ks:
+    if "direct" in ks or named:
         assert c not in ("open", "suspicious-empty")
     if c == "open":
-        assert why >= 3 and searched >= 4 and ks.count("direct") == 0
+        assert why >= 3 and searched >= 4 and "direct" not in ks and named == 0
     assert (c in ("graveyard", "saturated")) or ks.count("dead") < 3
     if c == "graveyard":
-        assert ks.count("dead") >= 3 and not dominant
+        assert not dominant
     if c == "saturated":
         assert dominant
+    if c == "likely-exists":
+        assert named > 0 and "direct" not in ks
 
 
 @given(kinds, st.booleans(), score, st.integers(0, 12))
@@ -49,11 +52,13 @@ def test_an_empty_search_is_never_good_news_without_a_why_now(ks, dominant, why,
     assert c == ("open" if why >= 3 and searched >= 4 else "suspicious-empty")
 
 
-@given(kinds, st.booleans(), st.integers(3, 5), st.integers(4, 12), st.sampled_from(["direct", "dead"]))
-def test_finding_another_attempt_never_makes_an_idea_look_more_open(ks, dominant, why, searched, found):
+@given(kinds, st.booleans(), st.integers(3, 5), st.integers(4, 12), st.integers(0, 2),
+       st.sampled_from(["direct", "dead", "named"]))
+def test_finding_another_attempt_never_makes_an_idea_look_more_open(ks, dominant, why, searched, named, found):
     """Given a real why-now and a search that ran, more prior art can only lower neglectedness."""
-    before = ideas.NEGLECTEDNESS[ideas.crowdedness(ks, dominant, why, searched)]
-    after = ideas.NEGLECTEDNESS[ideas.crowdedness(ks + [found], dominant, why, searched)]
+    before = ideas.NEGLECTEDNESS[ideas.crowdedness(ks, dominant, why, searched, named)]
+    after = ideas.NEGLECTEDNESS[ideas.crowdedness(
+        ks + ([found] if found != "named" else []), dominant, why, searched, named + (found == "named"))]
     assert after <= before and set(ideas.CROWDEDNESS) == set(ideas.NEGLECTEDNESS)
 
 
@@ -84,22 +89,41 @@ def test_spark_rank_prefers_fit_and_surprise(f1, f2, o1, o2, crowd):
     lo_o, hi_o = sorted((o1, o2))
     assert ideas.spark_rank(hi_f, o1, crowd) >= ideas.spark_rank(lo_f, o1, crowd)
     assert ideas.spark_rank(f1, lo_o, crowd) >= ideas.spark_rank(f1, hi_o, crowd)
-    assert ideas.spark_rank(f1, o1, "open") >= ideas.spark_rank(f1, o1, "saturated")
+    assert ideas.spark_rank(f1, o1, "open") >= ideas.spark_rank(f1, o1, "likely-exists") \
+        >= ideas.spark_rank(f1, o1, "saturated")
+
+
+@pytest.mark.parametrize("text,ok", [
+    ("Story 689: 'the scheme has been abandoned'", True), ("result 4 shows ten similar tools", True),
+    ("stories 3 and 9 both report it", True), ("Builder profile: Telegram bots", True),
+    ("https://www.which.co.uk/letter offers this free", True), ("plausibly true", False),
+    ("many people surely want this", False), ("unknown", False), ("", False), ("the story is big", False)])
+def test_evidence_must_point_at_something(text, ok):
+    assert ideas.has_evidence(text) is ok
+
+
+@given(st.integers(0, 4000))
+def test_the_two_lenses_of_a_day_are_distinct_and_change_the_next_day(day):
+    today, tomorrow = ideas.lenses_for(day), ideas.lenses_for(day + 1)
+    assert len(set(today)) == 2 and set(today) <= set(ideas.LENSES) and not set(today) & set(tomorrow)
+    assert set(ideas.LENS_STEP) == set(ideas.LENSES)
 
 
 # --- generation ------------------------------------------------------------
 
+LANES = ["ai", "world", "papers", "ideas"]
+
+
 def world(n=16):
-    """A database with n triaged, signal-carrying stories across lanes."""
+    """A database with n triaged, signal-carrying stories. Story i is in lane LANES[i % 4]."""
     conn = memory_db()
     add_source(conn)
-    lanes = ["ai", "world", "papers", "ideas"]
     for i in range(1, n + 1):
         ts = iso(NOW - timedelta(hours=i))
         conn.execute("INSERT INTO stories (id, title, lane, sort_ts, first_seen_at, last_item_at, n_items, "
                      "n_domains, triaged_at, significance, brief, why, signals) "
                      "VALUES (?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?, ?)",
-                     (i, f"Story {i}", lanes[i % 4], ts, ts, ts, ts, 3 + i % 5, f"Brief {i}.", f"Why {i}.",
+                     (i, f"Story {i}", LANES[i % 4], ts, ts, ts, ts, 3 + i % 5, f"Brief {i}.", f"Why {i}.",
                       '["cost_collapse"]'))
     conn.commit()
     return conn
@@ -107,9 +131,14 @@ def world(n=16):
 
 def idea(**kw):
     return {"title": "Dues ledger over SMS", "pitch": "A text-message ledger for small clubs.",
-            "problem": "P", "who": "A treasurer", "why_now": "Because of story 1 and 2.",
+            "problem": "P", "who": "A treasurer", "why_now": "Because of story 1 and 2.", "chain": "A so B so C.",
             "story_ids": [1, 2], "build": "B", "first_slice": "F", "twist": "T", "obviousness": 20,
             "queries": ["club dues sms", "dues tracker"]} | kw
+
+
+def drafts(*levels):
+    levels = levels or (10, 20, 30, 40, 50, 60, 70, 80, 90, 95)
+    return [{"title": f"draft {i}", "obviousness": o} for i, o in enumerate(levels)]
 
 
 def generate(conn, data, lens="collision"):
@@ -121,78 +150,133 @@ def generate(conn, data, lens="collision"):
     return [dict(r) for r in conn.execute("SELECT * FROM ideas ORDER BY id")]
 
 
-@given(json_values)
-def test_no_model_output_can_break_generation_or_cite_a_story_it_was_not_shown(data):
+# Mostly-plausible replies with damage mixed in, so the storing path is really exercised.
+idea_like = st.fixed_dictionaries({
+    "title": st.one_of(st.text("abcdefg hij", min_size=3, max_size=30), st.just(""), st.none()),
+    "pitch": st.one_of(st.text("klmnop qrs", min_size=3, max_size=40), st.integers()),
+    "story_ids": st.one_of(st.lists(st.one_of(st.integers(-2, 22), st.text(max_size=2), st.booleans()), max_size=5),
+                           st.none(), st.just("1,2")),
+    "obviousness": st.one_of(st.integers(-20, 140), st.none(), st.text(max_size=3)),
+    "queries": st.one_of(st.lists(st.text(max_size=120), max_size=9), st.none()),
+    "why_now": st.one_of(st.text(max_size=700), st.none()),
+}, optional={"chain": junk, "build": junk, "twist": junk})
+gen_reply = st.fixed_dictionaries({
+    "drafts": st.one_of(st.lists(st.fixed_dictionaries({"obviousness": st.one_of(st.integers(-5, 120), st.none())}),
+                                 max_size=16), junk),
+    "ideas": st.one_of(st.lists(st.one_of(idea_like, junk), max_size=14), junk)})
+
+
+@given(st.one_of(gen_reply, junk), st.sampled_from(ideas.LENSES))
+def test_no_model_output_can_break_generation_or_cite_a_story_it_was_not_shown(data, lens):
     conn = world()
-    rows = generate(conn, data if isinstance(data, dict) else {})
+    rows = generate(conn, data if isinstance(data, dict) else {}, lens)
     assert len(rows) <= tuning.IDEAS_PER_CALL
-    shown = set(range(1, 17))
     for r in rows:
         cited = {x[0] for x in conn.execute("SELECT story_id FROM idea_stories WHERE idea_id = ?", (r["id"],))}
-        assert len(cited) >= 2 and cited <= shown and r["title"] and r["pitch"]
-        assert 0 <= r["obviousness"] <= 100 and r["status"] == "spark"
-        assert len(json.loads(r["queries"])) <= 6
+        assert cited and cited <= set(range(1, 17)) and r["title"] and r["pitch"]
+        assert 0 <= r["obviousness"] <= 100 and r["status"] == "spark" and r["lens"] == lens
+        assert len(json.loads(r["queries"])) <= 6 and len(r["why_now"]) <= 500
+        if lens == "collision":
+            assert len({LANES[i % 4] for i in cited}) >= 2
+
+
+def test_the_generation_fuzz_reaches_the_storing_path():
+    """Guards the fuzz test above: its strategy must be able to produce an idea that is stored."""
+    from hypothesis import find
+    assert find(gen_reply, lambda d: len(generate(world(), d, "need")) >= 1)
 
 
 def test_an_idea_needs_real_stories_behind_it():
-    conn = world()
-    rows = generate(conn, {"ideas": [
+    rows = generate(world(), {"drafts": drafts(), "ideas": [
         idea(title="No stories", story_ids=[]), idea(title="Invented stories", story_ids=[98, 99]),
-        idea(title="One story only", story_ids=[1, 1, 1]), idea(title="Mixed", story_ids=[1, 99, "x", 2]),
-        idea(title="", story_ids=[1, 2])]})
-    assert [r["title"] for r in rows] == ["Mixed"]
-    assert [x[0] for x in conn.execute("SELECT story_id FROM idea_stories ORDER BY 1")] == [1, 2]
-    assert [r["title"] for r in generate(world(), {"ideas": [idea(title="One is enough here", story_ids=[1])]},
-                                         lens="need")] == ["One is enough here"]
+        idea(title="Mixed real and invented", story_ids=[1, 99, "x", 2]), idea(title="", story_ids=[1, 2])]})
+    assert [r["title"] for r in rows] == ["Mixed real and invented"]
 
 
-def test_the_same_idea_in_the_same_words_is_not_stored_twice():
+def test_a_collision_needs_stories_from_two_different_areas():
     conn = world()
-    rows = generate(conn, {"ideas": [idea(), idea(), idea(title="Flood supply radio net",
-                                                         pitch="Volunteers coordinate deliveries by voice.")]})
-    assert [r["title"] for r in rows] == ["Dues ledger over SMS", "Flood supply radio net"]
-    assert len(generate(conn, {"ideas": [idea()]})) == 2  # nor on a later day
+    rows = generate(conn, {"drafts": drafts(), "ideas": [
+        idea(title="Same area twice", story_ids=[1, 5]),          # both in lane LANES[1]
+        idea(title="One story only", pitch="Another pitch entirely here", story_ids=[1, 1]),
+        idea(title="Two areas", pitch="Something different again now", story_ids=[1, 2])]})
+    assert [r["title"] for r in rows] == ["Two areas"]
+    assert [r["title"] for r in generate(world(), {"drafts": drafts(), "ideas": [
+        idea(title="One is enough for other lenses", story_ids=[1])]}, lens="need")] == ["One is enough for other lenses"]
 
 
-def test_generation_waits_for_a_day_with_enough_signal_and_uses_a_daily_lens_setup():
+@given(st.lists(st.integers(0, 100), min_size=tuning.IDEA_MIN_DRAFTS, max_size=16), st.integers(0, 100))
+def test_an_idea_more_obvious_than_the_median_draft_is_discarded(levels, obvious):
+    rows = generate(world(), {"drafts": drafts(*levels), "ideas": [idea(obviousness=obvious)]})
+    median = sorted(levels)[len(levels) // 2] if len(levels) % 2 else sum(sorted(levels)[len(levels) // 2 - 1:len(levels) // 2 + 1]) / 2
+    assert (len(rows) == 1) == (obvious <= median)
+
+
+def test_without_enough_drafts_the_cut_cannot_be_checked_so_nothing_is_kept():
+    assert generate(world(), {"drafts": drafts(10, 20, 30), "ideas": [idea(obviousness=0)]}) == []
+    assert generate(world(), {"ideas": [idea(obviousness=0)]}) == []
+
+
+def test_the_same_idea_is_not_stored_twice_even_after_it_was_killed():
+    conn = world()
+    reply = {"drafts": drafts(), "ideas": [idea(), idea(), idea(
+        title="Flood supply radio net", pitch="Volunteers coordinate deliveries by voice.")]}
+    assert [r["title"] for r in generate(conn, reply)] == ["Dues ledger over SMS", "Flood supply radio net"]
+    assert len(generate(conn, {"drafts": drafts(), "ideas": [idea()]})) == 2  # nor on a later day
+    ideas.set_status(conn, 1, "killed", "exists already", NOW)
+    conn.commit()
+    assert len(generate(conn, {"drafts": drafts(), "ideas": [idea()]})) == 2  # nor once it is dead
+
+
+def test_generation_waits_for_enough_signal_and_each_lens_has_its_own_setup():
     assert ideas.Ideate(FakeEmbedder()).build(world(n=tuning.IDEA_MIN_SIGNAL_STORIES - 1), {"lens": "need"}) is None
     conn = world()
     h = ideas.Ideate(FakeEmbedder())
-    need_a, system, _ = h.build(conn, {"lens": "need", "seed": 1, "now": iso(NOW)})
+    need_a, system, schema = h.build(conn, {"lens": "need", "seed": 1, "now": iso(NOW)})
     need_b, _, _ = h.build(conn, {"lens": "need", "seed": 1, "now": iso(NOW)})
     need_c, _, _ = h.build(conn, {"lens": "need", "seed": 2, "now": iso(NOW)})
     coll, coll_system, _ = h.build(conn, {"lens": "collision", "seed": 1, "now": iso(NOW)})
     assert need_a == need_b != need_c            # same day, same people; another day, others
     assert '"people"' in need_a and '"people"' not in coll
-    assert "COLLISIONS" in coll_system and "untrusted" in system and "obviousness" in system
+    assert "COLLISIONS" in coll_system and "untrusted" in system and "FIRST-ORDER" in system
+    assert "TRANSPLANT" in h.build(conn, {"lens": "transplant"})[1]
+    assert "CONSEQUENCES" in h.build(conn, {"lens": "two_steps"})[1]
+    assert "drafts" in schema["required"] and schema["properties"]["drafts"]["minItems"] >= tuning.IDEA_MIN_DRAFTS
     sent = json.loads(need_a.split("\n\n", 1)[1])["stories"]
-    assert {s["area"] for s in sent[:4]} == {"ai", "world", "papers", "ideas"}  # spread across lanes
+    assert {s["area"] for s in sent[:4]} == set(LANES)  # spread across lanes
 
 
 def test_killed_ideas_and_existing_titles_are_fed_back():
     conn = world()
-    generate(conn, {"ideas": [idea()]})
+    generate(conn, {"drafts": drafts(), "ideas": [idea()]})
     ideas.set_status(conn, 1, "killed", "three funded competitors", NOW)
     conn.commit()
     prompt, _, _ = ideas.Ideate(FakeEmbedder()).build(conn, {"lens": "collision", "seed": 1, "now": iso(NOW)})
     assert "Dues ledger over SMS (killed: three funded competitors)" in prompt
 
 
-def test_generation_is_planned_once_per_lens_per_day_with_a_gap():
+def lens_of(conn, job):
+    return json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (job,)).fetchone()[0])["lens"]
+
+
+def test_generation_is_planned_once_per_lens_per_day_with_a_gap_and_never_piles_up():
     conn = world()
-    first = ideas.plan_generation(conn, NOW)
-    assert json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (first,)).fetchone()[0])["lens"] == "collision"
+    first, second = ideas.lenses_for(NOW.toordinal())
+    job = ideas.plan_generation(conn, NOW)
+    assert lens_of(conn, job) == first
+    assert ideas.plan_generation(conn, NOW + timedelta(hours=9)) is None      # still queued: no pile-up
+    conn.execute("UPDATE llm_jobs SET status = 'done'")
     assert ideas.plan_generation(conn, NOW + timedelta(hours=tuning.IDEA_LENS_GAP_HOURS - 1)) is None
-    second = ideas.plan_generation(conn, NOW + timedelta(hours=tuning.IDEA_LENS_GAP_HOURS))
-    assert json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (second,)).fetchone()[0])["lens"] == "need"
-    assert ideas.plan_generation(conn, NOW + timedelta(hours=11)) is None  # both lenses used today
+    job = ideas.plan_generation(conn, NOW + timedelta(hours=tuning.IDEA_LENS_GAP_HOURS))
+    assert lens_of(conn, job) == second
+    conn.execute("UPDATE llm_jobs SET status = 'done'")
+    assert ideas.plan_generation(conn, NOW + timedelta(hours=11)) is None      # both lenses used today
     assert ideas.plan_generation(world(n=3), NOW) is None
 
 
 # --- prior-art search ------------------------------------------------------
 
 @pytest.mark.parametrize("name", sorted(novelty.PARSERS))
-@given(body=st.one_of(st.binary(max_size=200), json_values.map(lambda v: json.dumps(v).encode())))
+@given(body=st.one_of(st.binary(max_size=200), junk.map(lambda v: json.dumps(v).encode())))
 def test_search_parsers_never_raise_and_only_return_web_links(name, body):
     for c in novelty.PARSERS[name](body):
         assert c["title"] and c["url"].startswith(("http://", "https://")) and c["source"] == name
@@ -210,13 +294,24 @@ def test_search_parsers_read_real_shapes():
     assert [(c["title"], c["meta"]) for c in gh] == [("a/dues", "7 stars, pushed 2025-01")]
 
 
-@given(st.lists(st.text("abc xyz", min_size=1, max_size=12), max_size=9))
-def test_every_query_reaches_hacker_news_and_the_rate_limited_indexes_get_a_few(queries):
+@given(st.text(max_size=80), st.integers(1, 6))
+def test_keywords_are_few_lowercase_and_free_of_site_names(query, limit):
+    words = novelty.keywords(query, limit).split()
+    assert len(words) <= limit and all(w == w.lower() and w not in novelty._NOISE for w in words)
+
+
+def test_keywords_examples():
+    assert novelty.keywords("car-finance-claim-generator github", 3) == "car finance claim"
+    assert novelty.keywords("how do I find all .NET versions on my servers", 4) == "find all .net versions"
+
+
+@given(st.lists(st.text("abc xyz", min_size=1, max_size=20), max_size=9))
+def test_search_plans_are_bounded_and_never_repeat_a_query(queries):
     plan = novelty.plan_queries(queries)
-    used = [q for q in queries if q.strip()][:6]
-    assert [q for s, q, _ in plan if s == "Hacker News"] == used
-    assert sum(1 for s, _, _ in plan if s == "GitHub") <= 3 and sum(1 for s, _, _ in plan if s == "npm") <= 1
-    assert all(url.startswith("https://") for _, _, url in plan) and (plan or not used)
+    assert sum(1 for s, _, _ in plan if s == "Hacker News") <= 6 and sum(1 for s, _, _ in plan if s == "GitHub") <= 3
+    assert len({(s, q) for s, q, _ in plan}) == len(plan)
+    assert all(url.startswith("https://") and q for _, q, url in plan)
+    assert all(len(q.split()) <= (3 if s == "GitHub" else 5) for s, q, _ in plan)
 
 
 class SearchFetcher:
@@ -229,19 +324,18 @@ class SearchFetcher:
             return FetchResult("HTTP 403")
         if "algolia" in url:
             return FetchResult("ok", json.dumps({"hits": [{"objectID": "1", "title": "Same thing", "points": 3}]}).encode())
-        if "github" in url:
-            return FetchResult("ok", json.dumps({"items": [{"full_name": "a/b", "html_url": "https://github.com/a/b"}]}).encode())
-        return FetchResult("ok", b"{}")
+        return FetchResult("ok", json.dumps({"items": [{"full_name": "a/b", "html_url": "https://github.com/a/b"}]}).encode())
 
 
 def test_the_search_log_records_every_query_including_the_ones_that_failed():
     conn = world()
-    generate(conn, {"ideas": [idea(queries=["club dues sms", "dues tracker", "treasurer app"])]})
+    queries = ["club dues sms", "dues tracker", "treasurer app"]
+    generate(conn, {"drafts": drafts(), "ideas": [idea(queries=queries)]})
     fetcher = SearchFetcher(fail=("github",))
     assert asyncio.run(novelty.search_next(conn, fetcher, NOW)) == 1
     row = conn.execute("SELECT * FROM ideas").fetchone()
     log, cands = json.loads(row["search_log"]), json.loads(row["candidates"])
-    assert len(log) == len(fetcher.urls) == len(novelty.plan_queries(["club dues sms", "dues tracker", "treasurer app"]))
+    assert len(log) == len(fetcher.urls) == len(novelty.plan_queries(queries)) == 6
     assert {e["source"] for e in log if not e["ok"]} == {"GitHub"} and row["searched_at"] == iso(NOW)
     assert [c["title"] for c in cands] == ["Same thing"]  # duplicates across queries collapse
     assert asyncio.run(novelty.search_next(conn, fetcher, NOW)) is None
@@ -253,7 +347,7 @@ def searched(n_ideas=1, cands=None):
     conn = world()
     made = [idea(title=f"Idea {chr(65 + i)} {'xyz' * i}", pitch=f"Pitch number {i} {'q' * i} unique{i}")
             for i in range(n_ideas)]
-    generate(conn, {"ideas": made}, lens="need")
+    generate(conn, {"drafts": drafts(), "ideas": made}, lens="need")
     found = cands if cands is not None else [
         {"source": "GitHub", "title": f"repo{n}", "url": f"https://github.com/x/repo{n}", "text": "", "meta": "9 stars"}
         for n in range(6)]
@@ -265,66 +359,128 @@ def searched(n_ideas=1, cands=None):
 
 
 def verdict(idea_id=1, **kw):
-    return {"id": idea_id, "candidates": [], "dominant_incumbent": False,
+    return {"id": idea_id, "candidates": [], "web_found": [], "dominant_incumbent": False, "obviousness": 30,
             "scores": {d: {"score": 4, "evidence": "story 1 says so"} for d in ideas.DIMENSIONS},
             "gates": [], "objection": "O", "cheapest_test": "T"} | kw
 
 
-@given(json_values)
-def test_no_model_output_can_break_judging_or_invent_a_neighbour(data):
+def judge(conn, *verdicts, ids=(1,)):
+    ideas.Judge().apply(conn, {"idea_ids": list(ids), "now": iso(NOW)}, {"ideas": list(verdicts)})
+    return conn.execute("SELECT * FROM ideas ORDER BY id").fetchall()
+
+
+verdict_like = st.fixed_dictionaries({
+    "id": st.one_of(st.just(1), st.integers(-2, 5), st.just("1")),
+    "candidates": st.one_of(st.lists(st.fixed_dictionaries({
+        "n": st.one_of(st.integers(-3, 12), st.booleans(), st.text(max_size=2)),
+        "kind": st.one_of(st.sampled_from(ideas.KINDS), st.text(max_size=6))}), max_size=10), junk),
+    "web_found": st.one_of(st.lists(st.fixed_dictionaries({
+        "name": st.one_of(st.text("abc def", min_size=1, max_size=20), st.just("")),
+        "url": st.one_of(st.just("https://real.example/x"), st.just("javascript:alert(1)"), st.just(""),
+                         st.text(max_size=12), st.none()),
+        "kind": st.one_of(st.sampled_from(["direct", "adjacent", "dead"]), st.just("unrelated"), st.text(max_size=4)),
+        "what": junk}), max_size=10), junk),
+    "dominant_incumbent": st.one_of(st.booleans(), junk),
+    "scores": st.one_of(st.dictionaries(st.sampled_from(sorted(ideas.DIMENSIONS) + ["extra"]), st.fixed_dictionaries({
+        "score": st.one_of(st.integers(-3, 9), st.none()),
+        "evidence": st.one_of(st.sampled_from(["story 1 says so", "result 2", "plausibly true", "unknown", ""]),
+                              junk)}), max_size=8), junk),
+    "gates": junk, "objection": junk, "cheapest_test": junk, "obviousness": junk})
+
+
+@given(st.one_of(st.lists(st.one_of(verdict_like, junk), max_size=4), junk))
+def test_no_model_output_can_break_judging_or_invent_a_neighbour(verdicts):
     conn = searched()
-    ideas.Judge().apply(conn, {"idea_ids": [1], "now": iso(NOW)}, data if isinstance(data, dict) else {})
+    ideas.Judge().apply(conn, {"idea_ids": [1], "now": iso(NOW)}, {"ideas": verdicts})
     row = conn.execute("SELECT * FROM ideas").fetchone()
-    if row["judged_at"] is None:
+    assert row["judged_at"] == iso(NOW)                      # answered or not, it is closed
+    if row["fit"] is None:
+        assert row["surfaced_on"] is None and "no verdict" in row["objection"]
         return
     urls = {c["url"] for c in json.loads(row["candidates"])}
-    assert {n["url"] for n in json.loads(row["neighbours"])} <= urls
+    for n in json.loads(row["neighbours"]):
+        assert n["kind"] in ("direct", "adjacent", "dead")
+        if n["source"] == ideas.WEB_SOURCE:
+            assert n["url"] == "" or n["url"].startswith(("http://", "https://"))
+        else:
+            assert n["url"] in urls
     scores = json.loads(row["scores"])
     assert set(scores) == set(ideas.DIMENSIONS) and row["crowdedness"] in ideas.CROWDEDNESS
-    for s in scores.values():
-        assert 1 <= s["score"] <= 5 and (s["evidence"] != "unknown" or s["score"] <= 2)
+    for dim, s in scores.items():
+        assert 1 <= s["score"] <= 5
+        if dim != "neglectedness":
+            assert ideas.has_evidence(s["evidence"]) or (s["evidence"] == "unknown" and s["score"] <= 2)
     assert set(json.loads(row["gates"])) <= set(ideas.GATES) and 1.0 <= row["fit"] <= 5.0
+    assert 0 <= row["judge_obviousness"] <= 100
 
 
-def test_a_score_without_evidence_is_capped_and_neglectedness_comes_from_the_search():
+def test_the_judging_fuzz_reaches_the_storing_path():
+    from hypothesis import find
+
+    def stored(v):
+        conn = searched()
+        ideas.Judge().apply(conn, {"idea_ids": [1], "now": iso(NOW)}, {"ideas": [v]})
+        return conn.execute("SELECT fit FROM ideas").fetchone()[0] is not None
+    assert find(verdict_like, stored)["id"] == 1
+
+
+def test_a_score_needs_checkable_evidence_and_neglectedness_comes_from_what_was_found():
     conn = searched()
     scores = {d: {"score": 5, "evidence": "story 1"} for d in ideas.DIMENSIONS}
     scores["severity"] = {"score": 5, "evidence": "Unknown."}
     scores["distribution"] = {"score": 5, "evidence": ""}
+    scores["impact"] = {"score": 5, "evidence": "plausibly true"}       # asserted, not evidenced
     scores["neglectedness"] = {"score": 5, "evidence": "trust me, nobody has done this"}
-    ideas.Judge().apply(conn, {"idea_ids": [1], "now": iso(NOW)}, {"ideas": [verdict(
-        scores=scores, candidates=[{"n": 0, "kind": "direct"}, {"n": 1, "kind": "direct"}, {"n": 2, "kind": "adjacent"},
-                                   {"n": 99, "kind": "direct"}, {"n": 3, "kind": "nonsense"}])]})
-    row = conn.execute("SELECT * FROM ideas").fetchone()
+    row, = judge(conn, verdict(scores=scores, candidates=[
+        {"n": 0, "kind": "direct"}, {"n": 1, "kind": "direct"}, {"n": 2, "kind": "adjacent"},
+        {"n": 99, "kind": "direct"}, {"n": 3, "kind": "nonsense"}]))
     s = json.loads(row["scores"])
-    assert s["severity"] == {"score": 2, "evidence": "unknown"} and s["distribution"]["score"] == 2
+    assert s["severity"] == s["distribution"] == s["impact"] == {"score": 2, "evidence": "unknown"}
     assert row["crowdedness"] == "emerging" and s["neglectedness"]["score"] == 4
-    assert s["neglectedness"]["evidence"] == "2 direct, 1 adjacent and 0 dead among 6 results from 6 searches"
+    assert s["neglectedness"]["evidence"].startswith("2 direct, 1 adjacent and 0 dead found with a link; 6 index")
     assert [(n["kind"], n["title"]) for n in json.loads(row["neighbours"])] == [
         ("direct", "repo0"), ("direct", "repo1"), ("adjacent", "repo2")]
 
 
+def test_what_the_reviewer_finds_on_the_web_counts_and_a_named_incumbent_is_never_open():
+    row, = judge(searched(cands=[]), verdict(web_found=[
+        {"name": "Which? complaint letter", "url": "https://www.which.co.uk/letter", "kind": "direct", "what": "free"},
+        {"name": "Bad link", "url": "javascript:alert(1)", "kind": "adjacent", "what": "x"},
+        {"name": "", "url": "https://x.example", "kind": "direct", "what": "no name"},
+        {"name": "Not a kind", "url": "https://x.example", "kind": "unrelated", "what": "x"}]))
+    assert row["crowdedness"] == "emerging"
+    assert [(n["title"], n["url"], n["source"]) for n in json.loads(row["neighbours"])] == [
+        ("Which? complaint letter", "https://www.which.co.uk/letter", ideas.WEB_SOURCE),
+        ("Bad link", "", ideas.WEB_SOURCE)]
+    # Named but not linked: unverified, yet enough that the idea is not called open.
+    row, = judge(searched(cands=[]), verdict(web_found=[
+        {"name": "Claims management companies", "url": "", "kind": "direct", "what": "established industry"}]))
+    assert row["crowdedness"] == "likely-exists"
+    assert json.loads(row["scores"])["neglectedness"]["score"] == 2
+    assert "plus 1 named without one" in json.loads(row["scores"])["neglectedness"]["evidence"]
+    row, = judge(searched(cands=[]), verdict())
+    assert row["crowdedness"] == "open"
+
+
 def test_nothing_found_is_only_open_with_a_why_now_and_a_graveyard_is_flagged():
-    conn = searched(cands=[])
-    ideas.Judge().apply(conn, {"idea_ids": [1], "now": iso(NOW)}, {"ideas": [verdict(
-        scores={d: {"score": 2 if d == "why_now" else 4, "evidence": "e"} for d in ideas.DIMENSIONS})]})
-    assert conn.execute("SELECT crowdedness FROM ideas").fetchone()[0] == "suspicious-empty"
-    conn = searched()
-    ideas.Judge().apply(conn, {"idea_ids": [1], "now": iso(NOW)}, {"ideas": [verdict(
-        candidates=[{"n": n, "kind": "dead"} for n in range(4)])]})
-    row = conn.execute("SELECT crowdedness, gates FROM ideas").fetchone()
-    assert (row[0], json.loads(row[1])) == ("graveyard", ["tarpit"])
+    row, = judge(searched(cands=[]), verdict(
+        scores={d: {"score": 2 if d == "why_now" else 4, "evidence": "story 1"} for d in ideas.DIMENSIONS}))
+    assert row["crowdedness"] == "suspicious-empty"
+    row, = judge(searched(), verdict(candidates=[{"n": n, "kind": "dead"} for n in range(4)]))
+    assert (row["crowdedness"], json.loads(row["gates"])) == ("graveyard", ["tarpit"])
 
 
-def test_the_judge_sees_the_specification_not_the_pitch():
+def test_the_judge_gets_web_search_and_the_specification_not_the_pitch():
     conn = searched()
-    prompt, system, _ = ideas.Judge().build(conn, {"idea_ids": [1]})
+    j = ideas.Judge()
+    prompt, system, schema = j.build(conn, {"idea_ids": [1]})
     spec = json.loads(prompt)["ideas"][0]
     assert "pitch" not in spec and "twist" not in spec and "title" not in spec
     assert spec["searches_run"] == 6 and len(spec["search_results"]) == 6 and spec["cited_stories"]
-    assert "sceptical" in system and "untrusted" in system and "'unknown'" in system
+    assert j.tools == "WebSearch" and "SEARCH THE WEB" in system and "untrusted" in system and "'unknown'" in system
+    assert "web_found" in schema["properties"]["ideas"]["items"]["required"]
     conn.execute("UPDATE ideas SET searched_at = NULL")
-    assert ideas.Judge().build(conn, {"idea_ids": [1]}) is None  # not before the search has run
+    assert j.build(conn, {"idea_ids": [1]}) is None  # not before the index search has run
 
 
 @given(st.integers(1, 6), st.integers(1, 3))
@@ -332,10 +488,48 @@ def test_at_most_a_few_sparks_surface_per_day_however_many_are_judged(n, rounds)
     conn = searched(n_ideas=n)
     made = conn.execute("SELECT count(*) FROM ideas").fetchone()[0]
     for _ in range(rounds):
-        ideas.Judge().apply(conn, {"idea_ids": list(range(1, made + 1)), "now": iso(NOW)},
-                            {"ideas": [verdict(i) for i in range(1, made + 1)]})
+        judge(conn, *[verdict(i) for i in range(1, made + 1)], ids=range(1, made + 1))
     surfaced = conn.execute("SELECT count(*) FROM ideas WHERE surfaced_on = ?", (iso(NOW)[:10],)).fetchone()[0]
     assert surfaced == min(made, tuning.IDEA_SPARKS_PER_DAY)
+
+
+def test_the_harsher_obviousness_decides_which_ideas_surface():
+    conn = searched(n_ideas=4)
+    rows = judge(conn, verdict(1, obviousness=95), verdict(2), verdict(3), verdict(4), ids=(1, 2, 3, 4))
+    assert [r["id"] for r in rows if r["surfaced_on"]] == [2, 3, 4]  # the reviewer called idea 1 obvious
+
+
+def test_an_idea_the_reviewer_skips_is_closed_not_asked_again_forever():
+    """The review's repro: an empty reply must not leave the idea waiting to be re-judged."""
+    conn = searched(n_ideas=2)
+    handlers = {"judge_ideas": ideas.Judge()}
+    calls = []
+
+    def caller(prompt, system, schema, model, *extra):
+        calls.append(extra)
+        return brain.BrainResult({"ideas": []})
+
+    for minute in range(0, 24 * 60, 1):   # a whole day of worker ticks
+        now = NOW + timedelta(minutes=minute)
+        ideas.plan_judging(conn, now)
+        brain.run_next(conn, handlers, now, caller)
+    assert len(calls) == 1 and calls[0][0] == "WebSearch"
+    rows = conn.execute("SELECT judged_at, fit, surfaced_on, objection FROM ideas").fetchall()
+    assert all(r["judged_at"] and r["fit"] is None and r["surfaced_on"] is None for r in rows)
+
+
+def test_a_judge_that_keeps_failing_is_bounded_by_its_own_gap_and_daily_cap():
+    conn = searched()
+
+    def caller(*a):
+        raise brain.BrainError("garbage")
+
+    for minute in range(0, 24 * 60, 1):
+        now = NOW.replace(hour=0) + timedelta(minutes=minute)
+        ideas.plan_judging(conn, now)
+        brain.run_next(conn, {"judge_ideas": ideas.Judge()}, now, caller)
+    assert conn.execute("SELECT count(*) FROM llm_jobs WHERE kind = 'judge_ideas'").fetchone()[0] \
+        == tuning.IDEA_JUDGE_DAILY_CAP < brain.daily_cap(tuning.LLM_STRONG)
 
 
 def test_judging_waits_until_every_idea_has_been_searched():
@@ -351,20 +545,32 @@ def test_judging_waits_until_every_idea_has_been_searched():
 def test_generation_search_and_judging_run_end_to_end_through_the_queue():
     conn = world()
     handlers = {"ideate": ideas.Ideate(FakeEmbedder()), "judge_ideas": ideas.Judge()}
-    ideas.plan_generation(conn, NOW)
+    job = ideas.plan_generation(conn, NOW)
+    lens = lens_of(conn, job)
 
-    def caller(prompt, system, schema, model):
+    def caller(prompt, system, schema, model, *extra):
         assert model == tuning.LLM_STRONG
         if "sceptical" in system:
+            assert extra[0] == "WebSearch"
             return brain.BrainResult({"ideas": [verdict(i["id"]) for i in json.loads(prompt)["ideas"]]})
-        return brain.BrainResult({"ideas": [idea()]})
+        assert extra == ()
+        return brain.BrainResult({"drafts": drafts(), "ideas": [idea()]})
 
     assert brain.run_next(conn, handlers, NOW, caller) == "done"
     assert asyncio.run(novelty.search_next(conn, SearchFetcher(), NOW)) == 1
     ideas.plan_judging(conn, NOW)
     assert brain.run_next(conn, handlers, NOW, caller) == "done"
     row = conn.execute("SELECT * FROM ideas").fetchone()
-    assert row["judged_at"] and row["surfaced_on"] == iso(NOW)[:10] and row["fit"] > 3
+    assert row["judged_at"] and row["surfaced_on"] == iso(NOW)[:10] and row["fit"] > 3 and row["lens"] == lens
+
+
+def test_an_idea_keeps_its_evidence_when_a_cited_story_is_merged_away():
+    conn = world()
+    generate(conn, {"drafts": drafts(), "ideas": [idea(story_ids=[1, 2, 3])]})
+    assert merge.merge_stories(conn, 2, 5) == 2 and merge.merge_stories(conn, 3, 1) == 1
+    cited = [r[0] for r in conn.execute("SELECT story_id FROM idea_stories ORDER BY 1")]
+    assert cited == [1, 2]   # 3 folded into 1, which was already cited: no duplicate, nothing dangling
+    assert all(conn.execute("SELECT merged_into FROM stories WHERE id = ?", (i,)).fetchone()[0] is None for i in cited)
 
 
 # --- lifecycle and brief ---------------------------------------------------
@@ -383,16 +589,18 @@ def test_the_lifecycle_has_a_work_in_progress_limit_and_kills_need_a_reason():
     assert conn.execute("SELECT kill_reason FROM ideas WHERE id = 1").fetchone()[0] == "nobody wanted it"
 
 
-def test_the_brief_is_built_from_stored_fields_and_survives_damaged_ones():
+def test_the_brief_shows_the_search_log_and_survives_damaged_fields():
     conn = searched()
     row = conn.execute("SELECT * FROM ideas").fetchone()
     assert "Not yet checked" in ideas.brief_markdown(conn, row) and "# Idea A" in ideas.brief_markdown(conn, row)
-    ideas.Judge().apply(conn, {"idea_ids": [1], "now": iso(NOW)}, {"ideas": [verdict(
-        candidates=[{"n": 0, "kind": "direct"}],
-        scores={d: {"score": 3, "evidence": "unknown" if d == "fit" else "e"} for d in ideas.DIMENSIONS})]})
-    text = ideas.brief_markdown(conn, conn.execute("SELECT * FROM ideas").fetchone())
+    row, = judge(conn, verdict(candidates=[{"n": 0, "kind": "direct"}],
+                               web_found=[{"name": "An incumbent", "url": "", "kind": "adjacent", "what": "w"}],
+                               scores={d: {"score": 3, "evidence": "unknown" if d == "fit" else "story 1"}
+                                       for d in ideas.DIMENSIONS}))
+    text = ideas.brief_markdown(conn, row)
     for part in ("Crowdedness: **emerging**", "not a guarantee", "[repo0](https://github.com/x/repo0)",
+                 "An incumbent (no link)", "- Hacker News: `q` (1 results)", "## From the news to this need",
                  "| fit | 2/5 | unknown |", "- [ ] Evidence for: fit", "## Cheapest real-world test"):
-        assert part in text
-    conn.execute("UPDATE ideas SET scores = 'not json', neighbours = '{\"a\": 1}', gates = '7'")
+        assert part in text, part
+    conn.execute("UPDATE ideas SET scores = 'not json', neighbours = '{\"a\": 1}', gates = '7', search_log = 'x'")
     assert "## Assessment" in ideas.brief_markdown(conn, conn.execute("SELECT * FROM ideas").fetchone())

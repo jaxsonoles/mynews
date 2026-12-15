@@ -6,7 +6,7 @@ only the link — never a guess dressed up as an explanation.
 """
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 from urllib.parse import quote_plus, urlencode
 
 from . import tuning
@@ -46,18 +46,27 @@ def parse_wiki(body: bytes) -> tuple[str, str, str] | None:
 
 async def resolve(conn: sqlite3.Connection, fetcher: Fetcher, now: datetime,
                   limit: int = tuning.CONCEPTS_PER_TICK) -> int:
-    """Look up a few unresolved concepts. A miss is recorded so it is not retried each tick."""
+    """Look up a few unresolved concepts. A miss is recorded so it is not retried; a
+    failed request stops this pass and holds off the next ones, so a rate limit is
+    never answered with more requests."""
+    hold = conn.execute("SELECT value FROM kv WHERE key = 'wiki_hold_until'").fetchone()
+    if hold and hold[0] > iso(now):
+        return 0
     rows = conn.execute("SELECT key, name FROM concepts WHERE checked_at IS NULL ORDER BY rowid "
                         "LIMIT ?", (limit,)).fetchall()
+    done = 0
     for r in rows:
         res = await fetcher.get(wiki_url(r["name"]))
         if res.body is None:
-            continue  # network trouble: try again later
+            conn.execute("INSERT INTO kv (key, value) VALUES ('wiki_hold_until', ?) ON CONFLICT (key) "
+                         "DO UPDATE SET value = excluded.value", (iso(now + timedelta(minutes=15)),))
+            break
         hit = parse_wiki(res.body)
         conn.execute("UPDATE concepts SET wiki_title = ?, wiki_extract = ?, wiki_url = ?, "
                      "checked_at = ? WHERE key = ?", (*(hit or (None, None, None)), iso(now), r["key"]))
+        done += 1
     conn.commit()
-    return len(rows)
+    return done
 
 
 def cards(conn: sqlite3.Connection, names: list[str]) -> list[dict]:

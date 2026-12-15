@@ -87,7 +87,7 @@ def test_only_active_lines_with_vectors_become_probes():
 
 def good_item(sid, **kw):
     return {"id": sid, "significance": 6, "signals": ["cost_collapse"], "summary": "S.",
-            "why_it_matters": "W.", "concepts": ["Tariff"], "muted": False} | kw
+            "why_it_matters": "W.", "concepts": ["Tariff"]} | kw
 
 
 @given(json_values)
@@ -104,7 +104,8 @@ def test_no_model_output_can_break_triage_or_touch_other_stories(data):
         assert r["significance"] is None or 0 <= r["significance"] <= 10
         assert set(json.loads(r["signals"])) <= set(triage.SIGNAL_NAMES)
         assert len(json.loads(r["concepts"])) <= 3 and len(r["brief"] or "") <= 600
-        assert r["muted"] in (0, 2)
+    # Triage describes stories; nothing it says can hide one.
+    assert all((r["muted"], r["mute_checked"]) == (0, 0) for r in rows.values())
 
 
 def test_triage_stores_clean_fields_and_registers_concepts():
@@ -115,11 +116,11 @@ def test_triage_stores_clean_fields_and_registers_concepts():
                   summary="Line one.\n\n  Line two.", concepts=["Tariff", "tariff", 7, "Supply chain"]),
         good_item(a, significance=1, summary="a second answer for the same story is ignored"),
         good_item(999, summary="a story that was never shown"),
-        good_item(b, muted=True, signals="not a list", concepts=None)]})
+        good_item(b, muted=True, signals="not a list", concepts=None)]})   # "muted" is ignored
     ra, rb = (conn.execute("SELECT * FROM stories WHERE id = ?", (i,)).fetchone() for i in (a, b))
     assert (ra["significance"], json.loads(ra["signals"]), ra["brief"]) == (10, ["cost_collapse"], "Line one. Line two.")
     assert json.loads(ra["concepts"]) == ["Tariff", "tariff", "Supply chain"]
-    assert (rb["muted"], json.loads(rb["signals"]), json.loads(rb["concepts"])) == (2, [], [])
+    assert (rb["muted"], json.loads(rb["signals"]), json.loads(rb["concepts"])) == (0, [], [])
     assert {r[0] for r in conn.execute("SELECT key FROM concepts")} == {"tariff", "supply chain"}
 
 
@@ -133,6 +134,7 @@ def test_a_triaged_story_is_never_sent_or_overwritten_again():
     prompt, system, schema = t.build(conn, {"story_ids": [a, b]})
     sent = json.loads(prompt.split("Stories:\n", 1)[1])
     assert [s["id"] for s in sent] == [b] and "untrusted" in system
+    assert "muted" not in json.dumps(schema) and "muted" not in system.lower()
     assert t.build(conn, {"story_ids": [a]}) is None and t.build(conn, {"story_ids": "junk"}) is None
 
 
@@ -316,11 +318,71 @@ def test_label_precedence():
 @pytest.mark.parametrize("pos,neg,active", [(4, 30, False), (30, 4, False), (10, 9, False), (10, 10, True)])
 def test_the_model_needs_both_kinds_of_feedback(pos, neg, active):
     rng = np.random.default_rng(3)
-    vecs = rng.normal(size=(pos + neg + 50, 8))
-    y = np.array([1.0] * pos + [0.0] * (neg + 50))
-    w = np.array([1.0] * (pos + neg) + [0.0] * 50)
-    model, stats = ranker.learn(vecs, y, w, seed=1)
+    vecs = rng.normal(size=(pos + neg, 8))
+    y = np.array([1.0] * pos + [0.0] * neg)
+    model, stats = ranker.learn(vecs, y, np.ones(pos + neg), rng.normal(size=(50, 8)), seed=pos * 100 + neg)
     assert stats["active"] is active and (model is not None) is active
+
+
+def test_the_held_out_score_is_on_the_newest_feedback_and_needs_enough_of_it():
+    rng = np.random.default_rng(5)
+    liked = rng.normal(size=(30, 8)) + np.array([2.0] + [0] * 7)
+    disliked = rng.normal(size=(30, 8)) - np.array([2.0] + [0] * 7)
+    order = rng.permutation(60)                      # feedback arrives interleaved over time
+    vecs, y = np.vstack([liked, disliked])[order], np.array([1.0] * 30 + [0.0] * 30)[order]
+    _, stats = ranker.learn(vecs, y, np.ones(60), rng.normal(size=(40, 8)), seed=11)
+    assert stats["auc"] > 0.9 and stats["auc_on"] == 20       # the newest third: 20 of 60
+    # Old feedback all one way, newest all the other: there is nothing honest to report.
+    _, stats = ranker.learn(np.vstack([liked, disliked]), np.array([1.0] * 30 + [0.0] * 30), np.ones(60),
+                            rng.normal(size=(40, 8)), seed=12)
+    assert stats["active"] and stats["auc"] is None
+
+
+def test_feedback_on_stories_older_than_the_ranking_window_still_teaches_the_model():
+    """The review's repro: votes on old stories were silently dropped."""
+    conn, ids = ranked_db()
+    old = iso(NOW - timedelta(hours=tuning.RANK_WINDOW_HOURS + 200))
+    conn.execute("UPDATE stories SET vote = 1, last_item_at = ? WHERE title LIKE '%tariff%'", (old,))
+    conn.execute("UPDATE stories SET vote = -1, last_item_at = ? WHERE title LIKE '%football%'", (old,))
+    conn.execute("UPDATE stories SET vote = -1, last_item_at = ? WHERE title LIKE '%agents%' AND id % 2 = 0", (old,))
+    ranker.tick(conn, NOW)
+    stats = json.loads(conn.execute("SELECT value FROM kv WHERE key = 'model_stats'").fetchone()[0])
+    assert (stats["positive"], stats["negative"], stats["active"]) == (12, 12, True)
+    assert stats["scored"] == 6   # only the six recent stories are ranked, but all 24 votes are learned from
+
+
+def test_the_model_is_refitted_only_when_feedback_changes(monkeypatch):
+    conn, ids = ranked_db()
+    conn.execute("UPDATE stories SET vote = 1 WHERE title LIKE '%tariff%'")
+    conn.execute("UPDATE stories SET vote = -1 WHERE title LIKE '%agents%'")
+    fits = []
+    real = rank.train_logistic
+    monkeypatch.setattr(rank, "train_logistic", lambda *a, **kw: fits.append(1) or real(*a, **kw))
+    ranker.tick(conn, NOW)
+    first = len(fits)
+    ranker.tick(conn, NOW)
+    ranker.tick(conn, NOW)
+    assert first >= 1 and len(fits) == first
+    conn.execute("UPDATE stories SET vote = 1 WHERE title LIKE '%football%' AND id % 2 = 0")
+    ranker.tick(conn, NOW)
+    assert len(fits) > first
+
+
+@given(st.floats(0.0, 2.0), st.floats(0.0, 2.0))
+def test_turning_a_profile_line_down_never_lifts_the_stories_that_match_it_least(w1, w2):
+    lo, hi = sorted((w1, w2))
+    rng = np.random.default_rng(2)
+    stories_ = rng.normal(size=(40, 8))
+    stories_ /= np.linalg.norm(stories_, axis=1, keepdims=True)
+    probe = stories_[:1]
+    none = np.zeros((0, 8))
+    z = rank.zscores(stories_ @ probe.T)[:, 0]
+    worst = int(np.argmin(z))
+    raw = lambda w: np.where(z > 0, z * w, z)  # noqa: E731 - what relevance() does per line
+    assert raw(lo)[worst] == raw(hi)[worst]                       # below average: weight is irrelevant
+    assert (raw(lo) <= raw(hi) + 1e-12).all()                     # above average: never higher at lower weight
+    if hi >= 0.25:  # the smallest step the profile slider offers
+        assert rank.relevance(stories_, probe, np.array([hi]), none, none).score[0] == 1.0
 
 
 # --- confirming mutes ------------------------------------------------------
@@ -393,8 +455,10 @@ def test_a_review_needs_feedback_and_runs_at_most_weekly():
     body = json.loads(prompt)
     assert len(body["liked_or_saved"]) == 8 and len(body["disliked_or_hidden"]) == 10 and "untrusted" in system
     assert profile.plan_review(conn, NOW) is not None
+    conn.execute("UPDATE llm_jobs SET status = 'done'")
     assert profile.plan_review(conn, NOW + timedelta(days=6)) is None
     assert profile.plan_review(conn, NOW + timedelta(days=8)) is not None
+    assert profile.plan_review(conn, NOW + timedelta(days=20)) is None   # one is still waiting
     profile.Review().apply(conn, {}, {"suggestions": [
         {"kind": "interest", "text": "port logistics", "reason": "three liked headlines"},
         {"kind": "skill", "text": "not a kind the model may add", "reason": "x"},
@@ -417,3 +481,25 @@ def test_pruning_runs_once_a_day_and_only_drops_old_vectors():
     conn.execute("UPDATE items SET vec = x'00', fetched_at = ? WHERE story_id <= 6", (iso(NOW),))
     assert conn.execute("SELECT count(*) FROM items").fetchone()[0] == before
     assert conn.execute("SELECT count(*) FROM stories").fetchone()[0] == len(ids)
+
+
+def test_triage_cannot_hide_stories_even_when_asked_to():
+    """The review's repro: a hostile reply marking everything muted left nothing visible."""
+    conn = memory_db()
+    ids = stories(conn, [f"story number {i} about trade and ports" for i in range(5)])
+    triage.Triage().apply(conn, {"story_ids": ids, "now": iso(NOW)},
+                          {"items": [good_item(i, muted=True) | {"mute_checked": 1, "dismissed": 1} for i in ids]})
+    rows = conn.execute("SELECT muted, mute_checked, dismissed FROM stories").fetchall()
+    assert [tuple(r) for r in rows] == [(0, 0, 0)] * 5
+
+
+def test_wikipedia_lookups_back_off_after_a_failure():
+    conn = memory_db()
+    for name in ("One", "Two", "Three"):
+        conn.execute("INSERT INTO concepts (key, name) VALUES (?, ?)", (triage.concept_key(name), name))
+    fetcher = WikiFetcher([None, wiki_body(), wiki_body(), wiki_body()])
+    assert asyncio.run(explain.resolve(conn, fetcher, NOW, limit=5)) == 0
+    assert len(fetcher.bodies) == 3                                   # stopped at the first failure
+    assert asyncio.run(explain.resolve(conn, fetcher, NOW + timedelta(minutes=5), limit=5)) == 0
+    assert len(fetcher.bodies) == 3                                   # and held off
+    assert asyncio.run(explain.resolve(conn, fetcher, NOW + timedelta(minutes=16), limit=5)) == 3

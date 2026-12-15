@@ -11,12 +11,18 @@ import { type Idea, ideasApi, type IdeaStatus } from "@/lib/api"
 const CROWD: Record<string, { label: string; variant: "secondary" | "outline" | "destructive" }> = {
   open: { label: "Nothing like it found", variant: "secondary" },
   "suspicious-empty": { label: "Nothing found, weak why-now", variant: "outline" },
+  "likely-exists": { label: "Probably exists already", variant: "outline" },
   emerging: { label: "A few early attempts", variant: "secondary" },
   contested: { label: "Contested", variant: "outline" },
   saturated: { label: "Saturated", variant: "destructive" },
   graveyard: { label: "Graveyard", variant: "destructive" },
 }
-const LENS: Record<string, string> = { collision: "Two stories collided", need: "From one person's need" }
+const LENS: Record<string, string> = {
+  collision: "Two stories collided",
+  need: "From one person's need",
+  two_steps: "Two steps from the news",
+  transplant: "Borrowed mechanism",
+}
 const DIMENSION: Record<string, string> = {
   why_now: "Why now",
   severity: "Problem severity",
@@ -161,6 +167,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
 
         <CollapsibleContent>
           <div className="mt-2 flex flex-col gap-4 border-l pl-3 text-sm">
+            <Field label="From the news to this need" text={idea.chain} />
             <Field label="Problem" text={idea.problem} />
             <Field label="Who it is for" text={idea.who} />
             <Field label="What to build" text={idea.build} />
@@ -172,25 +179,46 @@ export function IdeaCard({ idea }: { idea: Idea }) {
                 <section className="flex flex-col gap-2">
                   <h3 className="text-xs font-medium text-muted-foreground">Does it already exist?</h3>
                   <p className="text-muted-foreground">
-                    {idea.searches.run} searches across {idea.searches.sources.join(", ") || "no sources"}{" "}
-                    returned {idea.searches.results} results
-                    {idea.searches.failed > 0 ? ` (${idea.searches.failed} searches failed)` : ""}. This is
-                    what a search found, not proof that nothing exists.
+                    This is what the searches below and the reviewer's own web search found. It is not
+                    proof that nothing else exists.
                   </p>
+                  {idea.neighbours.length === 0 && <p>Nothing similar was found.</p>}
                   <ul className="flex flex-col gap-1.5">
-                    {idea.neighbours.map((n) => (
-                      <li key={n.url} className="flex flex-wrap items-baseline gap-x-2">
+                    {idea.neighbours.map((n, i) => (
+                      <li key={i} className="flex flex-wrap items-baseline gap-x-2">
                         <Badge variant={n.kind === "direct" ? "secondary" : "outline"}>{n.kind}</Badge>
-                        <a href={n.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
-                          {n.title}
-                        </a>
+                        {n.url ? (
+                          <a href={n.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                            {n.title}
+                          </a>
+                        ) : (
+                          <span>{n.title} (named by the reviewer, no link)</span>
+                        )}
                         <span className="text-xs text-muted-foreground">
                           {n.source}
-                          {n.meta ? `, ${n.meta}` : ""}
+                          {n.meta ? `: ${n.meta}` : ""}
                         </span>
                       </li>
                     ))}
                   </ul>
+                  <Collapsible>
+                    <CollapsibleTrigger asChild>
+                      <Button variant="ghost" size="sm" className="group -ml-2">
+                        {idea.searches.run} index searches
+                        {idea.searches.failed > 0 ? `, ${idea.searches.failed} failed` : ""}
+                        <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                        {idea.searches.log.map((e, i) => (
+                          <li key={i}>
+                            {e.source}: “{e.query}” {e.ok ? `→ ${e.hits} results` : "→ failed"}
+                          </li>
+                        ))}
+                      </ul>
+                    </CollapsibleContent>
+                  </Collapsible>
                 </section>
 
                 <section className="flex flex-col gap-2">

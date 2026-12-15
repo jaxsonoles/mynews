@@ -42,6 +42,19 @@ export type Story = {
   items: StoryItem[]
 }
 
+export type Block = { t: "p" | "h" | "li" | "q"; x: string }
+
+export type Reading = {
+  story: Story
+  status: "ok" | "partial" | "empty" | "unavailable" | "error"
+  title: string
+  byline: string
+  blocks: Block[]
+  words: number
+  source: { item_id: number; domain: string; url: string; published_at: string } | null
+  outlets: { item_id: number; domain: string; title: string }[]
+}
+
 export type RecentPage = { stories: Story[]; next_cursor: string | null; latest_id: number }
 
 export type SourceHealth = {
@@ -121,9 +134,17 @@ export const api = {
     request<{ id: number }>("/api/profile", json("POST", { kind, text })),
   patchProfile: (id: number, patch: { text?: string; weight?: number; status?: string }) =>
     request<{ ok: boolean }>(`/api/profile/${id}`, json("PATCH", patch)),
-  event: (kind: "open" | "video", storyId: number, surface: string, position: number) =>
+  read: (id: number, item: number | null) =>
+    request<Reading>(`/api/stories/${id}/read${query({ item })}`),
+  event: (
+    kind: "open" | "video" | "read",
+    storyId: number,
+    surface: string,
+    position: number,
+    seconds?: number
+  ) =>
     request<void>("/api/events", {
-      ...json("POST", { kind, story_id: storyId, surface, position }),
+      ...json("POST", { kind, story_id: storyId, surface, position, seconds }),
       keepalive: true,
     }).catch(() => undefined),
 }
@@ -140,7 +161,8 @@ export type Idea = {
   build: string
   first_slice: string
   twist: string
-  lens: "collision" | "need" | ""
+  chain: string
+  lens: "collision" | "need" | "two_steps" | "transplant" | ""
   obviousness: number
   status: IdeaStatus
   kill_reason: string
@@ -154,7 +176,13 @@ export type Idea = {
   objection: string
   cheapest_test: string
   fit: number | null
-  searches: { run: number; failed: number; sources: string[]; results: number }
+  searches: {
+    run: number
+    failed: number
+    sources: string[]
+    results: number
+    log: { source: string; query: string | null; ok: boolean; hits: number }[]
+  }
   stories: { id: number; title: string; url: string | null }[]
 }
 

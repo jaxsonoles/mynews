@@ -9,7 +9,6 @@ story an item joins does: clustering is greedy and online, so A,B,C can group
 differently from C,B,A. That is accepted, not hidden.
 """
 import math
-from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -39,70 +38,89 @@ def join_threshold(same_source: bool) -> float:
 
 
 def score(vec_sum: np.ndarray, count: int, vec: np.ndarray, dt_hours: float) -> float:
-    """What `ActiveStories.match` compares against the threshold, for one story."""
+    """The scalar definition of what `ActiveStories` computes for every story at once.
+    Kept as the specification the vectorised code is tested against."""
     return average_similarity(vec_sum, count, vec) * time_kernel(dt_hours)
 
 
-@dataclass
 class ActiveStories:
-    """Join candidates: stories with a recent item. Rebuilt from the DB each cycle."""
-    ids: list[int] = field(default_factory=list)
-    sums: list[np.ndarray] = field(default_factory=list)   # sum of member unit vectors
-    counts: list[int] = field(default_factory=list)        # members in that sum
-    last_ts: list[float] = field(default_factory=list)     # epoch seconds
-    sources: list[set[str]] = field(default_factory=list)  # sources with an item in the story
+    """Join candidates: stories with a recent item. Rebuilt from the DB each cycle.
+
+    Sums live in one preallocated matrix that grows by doubling and is updated in
+    place, so matching an item is a single matrix-vector product, not a rebuild.
+    """
+
+    def __init__(self) -> None:
+        self.ids: list[int] = []
+        self.counts: list[int] = []
+        self.last_ts: list[float] = []
+        self.sources: list[set[str]] = []   # sources with an item in the story
+        self._row: dict[int, int] = {}
+        self._m = np.zeros((0, 0), dtype=np.float32)
+
+    @property
+    def sums(self) -> np.ndarray:
+        """Sum of member unit vectors, one row per story."""
+        return self._m[:len(self.ids)]
 
     def add(self, story_id: int, vec_sum: np.ndarray, count: int, last_ts: float,
             sources: str | set[str] = "") -> None:
+        vec_sum = np.asarray(vec_sum, dtype=np.float32)
+        n = len(self.ids)
+        if n == self._m.shape[0] or self._m.shape[1] != len(vec_sum):
+            grown = np.zeros((max(64, 2 * n), len(vec_sum)), dtype=np.float32)
+            grown[:n] = self._m[:n] if self._m.shape[1] == len(vec_sum) else 0
+            self._m = grown
+        self._m[n] = vec_sum
+        self._row[story_id] = n
         self.ids.append(story_id)
-        self.sums.append(np.asarray(vec_sum, dtype=np.float32).copy())
         self.counts.append(count)
         self.last_ts.append(last_ts)
         self.sources.append({sources} - {""} if isinstance(sources, str) else set(sources))
 
     def update(self, story_id: int, vec: np.ndarray, ts: float, source: str = "") -> None:
-        i = self.ids.index(story_id)
-        self.sums[i] = self.sums[i] + vec
+        i = self._row[story_id]
+        self._m[i] += vec
         self.counts[i] += 1
-        self.last_ts[i] = max(self.last_ts[i], ts)
-        if source:
-            self.sources[i].add(source)
+        self.touch(story_id, ts, source)
 
     def touch(self, story_id: int, ts: float, source: str = "") -> None:
-        """An exact duplicate joined: the story is fresher and has one more outlet,
-        but its vector sum is unchanged."""
-        if story_id in self.ids:
-            i = self.ids.index(story_id)
+        """An item joined: the story is fresher and may have one more outlet. For an
+        exact duplicate this is all that changes; its vector sum stays as it was."""
+        i = self._row.get(story_id)
+        if i is not None:
             self.last_ts[i] = max(self.last_ts[i], ts)
             if source:
                 self.sources[i].add(source)
 
-    def match(self, vec: np.ndarray, ts: float, source: str = "") -> int | None:
-        """The story this item belongs to, or None for a new story.
+    def __contains__(self, story_id: int) -> bool:
+        return story_id in self._row
 
-        The best-scoring story that clears its own threshold wins; a story that
-        already holds an item from `source` has the higher threshold.
-        """
-        if not self.ids:
-            return None
-        sims = (np.stack(self.sums) @ vec) / np.asarray(self.counts)
+    def _scores(self, vec: np.ndarray, ts: float, source: str) -> tuple[np.ndarray, np.ndarray]:
+        """(score, threshold) per story: `score()` and `join_threshold()`, all at once."""
+        sims = (self.sums @ vec) / np.asarray(self.counts)
         dts = (np.asarray(self.last_ts) - ts) / 3600.0
         scores = sims * np.exp(-(dts * dts) / (2.0 * tuning.CLUSTER_SIGMA_HOURS ** 2))
-        need = np.array([join_threshold(bool(source) and source in s) for s in self.sources])
-        ok = scores >= need
-        if not ok.any():
+        need = np.fromiter((join_threshold(bool(source) and source in s) for s in self.sources),
+                           dtype=float, count=len(self.sources))
+        return scores, need
+
+    def match(self, vec: np.ndarray, ts: float, source: str = "") -> int | None:
+        """The story this item belongs to, or None for a new story. The best-scoring
+        story that clears its own threshold wins; a story that already holds an item
+        from `source` has the higher threshold."""
+        if not self.ids:
             return None
-        return self.ids[int(np.argmax(np.where(ok, scores, -np.inf)))]
+        scores, need = self._scores(vec, ts, source)
+        ok = scores >= need
+        return self.ids[int(np.argmax(np.where(ok, scores, -np.inf)))] if ok.any() else None
 
     def near(self, vec: np.ndarray, ts: float, source: str = "") -> tuple[int, float] | None:
         """The closest story that did NOT clear its threshold but is close enough to be
         worth a second opinion: (story id, score), or None."""
         if not self.ids:
             return None
-        sims = (np.stack(self.sums) @ vec) / np.asarray(self.counts)
-        dts = (np.asarray(self.last_ts) - ts) / 3600.0
-        scores = sims * np.exp(-(dts * dts) / (2.0 * tuning.CLUSTER_SIGMA_HOURS ** 2))
-        need = np.array([join_threshold(bool(source) and source in s) for s in self.sources])
+        scores, need = self._scores(vec, ts, source)
         band = (scores >= tuning.CLUSTER_REVIEW) & (scores < need)
         if not band.any():
             return None

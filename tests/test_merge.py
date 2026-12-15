@@ -89,6 +89,7 @@ def test_saves_votes_events_and_triage_follow_the_merge():
     assert merge.merge_stories(conn, b, a) == a and merge.merge_stories(conn, a, c) == a
     row = conn.execute("SELECT * FROM stories WHERE id = ?", (a,)).fetchone()
     assert (row["vote"], row["brief"], row["significance"], row["muted"], row["n_items"]) == (1, "B", 7, 2, 3)
+    assert row["mute_checked"] == 1
     assert [r[0] for r in conn.execute("SELECT story_id FROM saved")] == [a]
     assert [r[0] for r in conn.execute("SELECT story_id FROM events")] == [a]
     assert merge.merge_stories(conn, a, 999) is None and merge.merge_stories(conn, b, c) is None
@@ -215,3 +216,34 @@ def test_ingest_records_a_borderline_pair_for_review_and_only_that():
     score = conn.execute("SELECT score FROM merge_candidates").fetchone()[0]
     assert tuning.CLUSTER_REVIEW <= score < tuning.CLUSTER_SAME_SOURCE_JOIN
     check_invariants(conn)
+
+
+mute_state = st.sampled_from([(0, 0), (1, 0), (0, 1), (2, 1)])   # none, suspect, cleared, confirmed
+
+
+@given(mute_state, mute_state)
+def test_merged_mute_state_is_symmetric_and_never_strands_a_suspect(a, b):
+    out = merge.merged_mute(a, b)
+    assert out == merge.merged_mute(b, a) and out in [(0, 0), (1, 0), (0, 1), (2, 1)]
+    assert out != (1, 1)                       # a suspect nobody will ever check
+    if (0, 1) in (a, b):
+        assert out == (0, 1)                   # the model cleared one side: shown
+    elif 2 in (a[0], b[0]):
+        assert out == (2, 1)
+    assert merge.merged_mute(a, a) == a
+
+
+def test_merging_a_suspect_with_a_cleared_story_does_not_leave_it_out_of_top_forever():
+    """The review's repro: the result was (muted 1, checked 1), never re-checked."""
+    conn, (a, b, *_) = seeded()
+    conn.execute("UPDATE stories SET muted = 1, mute_checked = 0 WHERE id = ?", (a,))
+    conn.execute("UPDATE stories SET muted = 0, mute_checked = 1 WHERE id = ?", (b,))
+    merge.merge_stories(conn, a, b)
+    assert tuple(conn.execute("SELECT muted, mute_checked FROM stories WHERE id = ?", (a,)).fetchone()) == (0, 1)
+
+
+def test_a_story_the_reader_hid_stays_hidden_when_more_coverage_is_merged_in():
+    conn, (a, b, *_) = seeded()
+    conn.execute("UPDATE stories SET dismissed = 1 WHERE id = ?", (b,))
+    merge.merge_stories(conn, a, b)
+    assert conn.execute("SELECT dismissed FROM stories WHERE id = ?", (a,)).fetchone()[0] == 1

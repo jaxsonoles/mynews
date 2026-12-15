@@ -19,6 +19,11 @@ iPhone, use Share → Add to Home Screen to install it as an app.
 | **Search** | Every story collected. |
 | **Profile** | The lines of text that steer everything, how much of the day's model budget is used, and the health of each source. |
 
+Tap a headline to **read the story inside the app**, in the same layout whoever
+published it: a short summary and why it matters, then the article text from the
+most trusted outlet that serves it in full, with the other outlets one tap away.
+Paywalled pages show only what is freely available.
+
 On a story: 👍 and 👎 teach the ranking, ✕ hides it, **Videos** searches YouTube for
 the headline, and **Details** shows who else reported it, plain explanations of the
 concepts involved, and why you are seeing it.
@@ -41,17 +46,19 @@ concepts involved, and why you are seeing it.
    two-sentence summary, why it matters, concepts worth explaining, and which
    *opportunity signals* it carries (a new capability, a price collapse, a new
    rule, a shutdown, an emerging pain point, and so on).
-6. **Generate ideas.** Twice a day the stronger model proposes projects two ways:
-   by *colliding* stories from different areas, and by standing in the shoes of
-   specific ordinary people. It drafts widely, rates its own drafts for how obvious
-   they are, and throws the obvious half away.
-7. **Check them.** Each idea is searched for on Hacker News, GitHub, the App Store
-   and npm. A separate, sceptical pass labels every search result and scores the
-   idea on seven things, with evidence. A score with no evidence is capped. At most
-   three ideas a day are put in front of you.
+6. **Generate ideas.** Twice a day the stronger model proposes projects through one
+   of four lenses, two per day: *colliding* stories from different areas; standing
+   in the shoes of specific ordinary people; following a story's consequences two
+   steps out; and borrowing a mechanism from an unrelated field. It must hand back
+   all its drafts rated for obviousness, and the app throws away any idea rated more
+   obvious than the middle of them.
+7. **Check them.** A separate, sceptical pass searches the web itself for existing
+   versions, labels what it finds, and scores the idea on seven things. A score
+   needs evidence it can point at (a story, a search result, a link) or it is
+   capped. If the reviewer can name an existing alternative, the idea is never
+   called open. At most three ideas a day are put in front of you.
 
-The app never says an idea is new. It says how many searches it ran, where, and
-what it found.
+The app never says an idea is new. It shows every search it ran and what it found.
 
 ## The model budget
 
@@ -96,6 +103,8 @@ Data lives in `data/` (not in git): the SQLite database and the embedding model.
 - Ranking weights are starting values, not yet tuned on your use.
 - Grouping was calibrated on one day of headlines labelled by a model, not by people.
 - Video links are YouTube searches, not hand-picked videos.
+- The reader cannot open paywalled articles or Google News redirect links; it falls
+  back to another outlet or the summary.
 - The trust list is an editable starting point, not a verdict on any outlet.
 - Idea scores are a first filter. The first step on any idea is the cheapest
   real-world test it suggests.

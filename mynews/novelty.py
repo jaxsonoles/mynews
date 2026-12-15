@@ -1,11 +1,13 @@
-"""Has someone already built this? Search first, judge later.
+"""Has a developer already built this? Search first, judge later.
 
-For each idea the worker runs its search queries against public indexes and stores
-what came back, together with a log of every query. Nothing here claims an idea is
-new: the output is a list of possible neighbours and a record of where it looked.
-The judging model classifies the candidates; it cannot add any of its own.
+For each idea the worker runs its search queries against Hacker News and GitHub and
+stores what came back, together with a log of every query. Nothing here claims an
+idea is new: the output is a list of possible neighbours and a record of where it
+looked. These indexes are blind to consumer services and companies; the reviewer's
+own web search (mynews/ideas.py) covers those.
 """
 import json
+import re
 import sqlite3
 from datetime import datetime
 from urllib.parse import urlencode
@@ -63,50 +65,45 @@ def parse_github(body: bytes) -> list[dict]:
     return out
 
 
-def parse_apps(body: bytes) -> list[dict]:
-    out = []
-    for r in _rows(body, "results"):
-        c = _cand("App Store", _s(r.get("trackName")), _s(r.get("trackViewUrl")),
-                  _s(r.get("description")), f"{r.get('userRatingCount') or 0} ratings")
-        if c:
-            out.append(c)
-    return out
+_WORD = re.compile(r"[\w.+#-]+")
+# Words that name where to look, not what to look for. GitHub's search requires every
+# word to match, so "dues-tracker github" finds nothing a repository would be called.
+_NOISE = frozenset({"github", "repo", "repository", "gitlab", "npm", "pypi", "the", "a", "an", "for",
+                    "to", "of", "how", "do", "i", "my", "with", "and", "in", "on"})
 
 
-def parse_npm(body: bytes) -> list[dict]:
-    out = []
-    for r in _rows(body, "objects"):
-        p = r.get("package") if isinstance(r.get("package"), dict) else {}
-        name = _s(p.get("name"))
-        c = _cand("npm", name, f"https://www.npmjs.com/package/{name}", _s(p.get("description")),
-                  f"updated {_s(p.get('date'))[:7]}") if name else None
-        if c:
-            out.append(c)
-    return out
+def keywords(query: str, limit: int) -> str:
+    """The first few meaningful words of a query. Search indexes that AND every term
+    return nothing for a sentence, so each query is cut down to its keywords."""
+    words = [w for w in _WORD.findall(query.lower().replace("-", " ")) if w not in _NOISE]
+    return " ".join(words[:limit])
 
 
 def plan_queries(queries: list[str]) -> list[tuple[str, str, str]]:
-    """(source name, query, url) for one idea. Every query goes to Hacker News, whose
-    search is free and holds both prior art and the graveyard; the rate-limited
-    indexes get a few each."""
+    """(source name, query, url) for one idea: every query on Hacker News, whose search
+    holds both prior art and the graveyard, and a few on GitHub, which is rate-limited.
+
+    These two indexes only see developer-facing work. Consumer services, companies and
+    official tools are found by the reviewer's own web search, not here.
+    """
     q = [x for x in queries if isinstance(x, str) and x.strip()][:6]
-    out = []
+    out, seen = [], set()
     for query in q:
-        out.append(("Hacker News", query, "https://hn.algolia.com/api/v1/search?" + urlencode(
-            {"query": query, "tags": "story", "hitsPerPage": PER_QUERY})))
-    for query in (q[-2:] + q[:1])[:3]:
-        out.append(("GitHub", query, "https://api.github.com/search/repositories?" + urlencode(
-            {"q": query, "sort": "stars", "per_page": PER_QUERY})))
-    for query in q[2:4] or q[:1]:
-        out.append(("App Store", query, "https://itunes.apple.com/search?" + urlencode(
-            {"term": query, "entity": "software", "limit": PER_QUERY})))
-    for query in q[-1:]:
-        out.append(("npm", query, "https://registry.npmjs.org/-/v1/search?" + urlencode(
-            {"text": query, "size": PER_QUERY})))
+        k = keywords(query, 5)
+        if k and ("hn", k) not in seen:
+            seen.add(("hn", k))
+            out.append(("Hacker News", k, "https://hn.algolia.com/api/v1/search?" + urlencode(
+                {"query": k, "tags": "story", "hitsPerPage": PER_QUERY})))
+    for query in q[-2:] + q[:4]:
+        k = keywords(query, 3)
+        if k and ("gh", k) not in seen and sum(1 for s, _, _ in out if s == "GitHub") < 3:
+            seen.add(("gh", k))
+            out.append(("GitHub", k, "https://api.github.com/search/repositories?" + urlencode(
+                {"q": k, "sort": "stars", "per_page": PER_QUERY})))
     return out
 
 
-PARSERS = {"Hacker News": parse_hn, "GitHub": parse_github, "App Store": parse_apps, "npm": parse_npm}
+PARSERS = {"Hacker News": parse_hn, "GitHub": parse_github}
 
 
 async def search_next(conn: sqlite3.Connection, fetcher: Fetcher, now: datetime) -> int | None:

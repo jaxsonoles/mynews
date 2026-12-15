@@ -7,7 +7,7 @@ export const LANES: { id: Lane; label: string }[] = [
   { id: "papers", label: "Papers" },
   { id: "code", label: "Code" },
   { id: "world", label: "World" },
-  { id: "ideas", label: "Signals" },
+  { id: "ideas", label: "Launches" },
 ]
 
 export const laneLabel = (lane: Lane) => LANES.find((l) => l.id === lane)?.label ?? lane

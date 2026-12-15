@@ -21,4 +21,11 @@ def iso(dt: datetime) -> str:
 
 
 def parse(s: str) -> datetime:
-    return datetime.strptime(s, FORMAT).replace(tzinfo=UTC)
+    if len(s) != 20 or s[-1] != "Z":
+        raise ValueError(f"not a stored timestamp: {s!r}")
+    return datetime.fromisoformat(s[:-1]).replace(tzinfo=UTC)
+
+
+def day_start(dt: datetime) -> str:
+    """Midnight UTC of dt's day, as a stored timestamp: where the daily budgets reset."""
+    return iso(dt)[:10] + "T00:00:00Z"

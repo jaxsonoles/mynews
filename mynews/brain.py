@@ -18,13 +18,15 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Protocol
 
 from . import tuning
-from .timeutil import iso, parse
+from .timeutil import day_start, iso, parse
 
-MAX_PROMPT_CHARS = 100_000
-_LIMIT_MARKERS = ("session limit", "weekly limit", "usage limit", "rate limit", "rate_limit",
-                  "(429)", "overloaded", "temporarily limiting", "quota")
+MAX_PROMPT_BYTES = 400_000
+# Phrases the CLI prints when the subscription is limited or logged out. Matched only
+# on failure paths, against the CLI's own error text.
+_LIMIT_MARKERS = ("session limit", "weekly limit", "usage limit", "limit reached", "rate limit",
+                  "rate_limit", "(429)", "overloaded", "temporarily limiting")
 _AUTH_MARKERS = ("login expired", "not logged in", "token revoked", "run /login",
-                 "authentication", "unauthorized", "invalid api key")
+                 "invalid api key", "oauth")
 
 
 class BrainError(Exception):
@@ -97,22 +99,33 @@ def interpret(returncode: int, stdout: str, stderr: str) -> BrainResult:
     )
 
 
-def call(prompt: str, system: str, schema: dict, model: str, timeout: int = 420) -> BrainResult:
-    """One lean `claude -p` call. See CLAUDE.md rule 1 for why each flag is there."""
-    if len(prompt) > MAX_PROMPT_CHARS:
+def call(prompt: str, system: str, schema: dict, model: str, tools: str = "",
+         max_turns: int = 0, timeout: int = 420) -> BrainResult:
+    """One lean `claude -p` call. See CLAUDE.md rule 1 for why each flag is there.
+
+    The prompt goes in on stdin: no argument-length limit, and it stays out of the
+    process list. `tools` is empty for almost every call; the idea judge passes
+    "WebSearch" so it can look for prior art itself.
+    """
+    if len(prompt.encode()) > MAX_PROMPT_BYTES:
         raise BrainError("prompt too long")
-    args = ["claude", "-p", prompt, "--model", model, "--output-format", "json",
-            "--json-schema", json.dumps(schema), "--system-prompt", system, "--tools", "",
+    args = ["claude", "-p", "--model", model, "--output-format", "json",
+            "--json-schema", json.dumps(schema), "--system-prompt", system, "--tools", tools,
             "--no-session-persistence", "--disable-slash-commands", "--strict-mcp-config",
             "--mcp-config", '{"mcpServers":{}}', "--setting-sources", "project"]
+    if tools:
+        args += ["--allowedTools", tools, "--permission-mode", "dontAsk",
+                 "--max-turns", str(max_turns or 12)]
     try:
         with tempfile.TemporaryDirectory() as cwd:  # empty: no project CLAUDE.md is loaded
-            proc = subprocess.run(args, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True,
-                                  text=True, timeout=timeout)
+            proc = subprocess.run(args, cwd=cwd, input=prompt, capture_output=True, text=True,
+                                  timeout=timeout)
     except subprocess.TimeoutExpired:
         raise BrainError("timed out") from None
-    except OSError as e:
+    except (FileNotFoundError, PermissionError) as e:
         raise BrainPaused(f"cannot run claude: {e}", tuning.LLM_PAUSE_HOURS_AUTH) from None
+    except OSError as e:
+        raise BrainError(f"could not start claude: {e}") from None
     return interpret(proc.returncode, proc.stdout, proc.stderr)
 
 
@@ -120,6 +133,8 @@ def call(prompt: str, system: str, schema: dict, model: str, timeout: int = 420)
 
 class Handler(Protocol):
     model: str
+    # Optional: `tools` (e.g. "WebSearch"), `max_turns` and `timeout` for calls that
+    # use them. Absent means a plain, tool-less call.
 
     def build(self, conn: sqlite3.Connection, payload: dict) -> tuple[str, str, dict] | None:
         """Return (prompt, system, schema), or None when there is nothing left to do."""
@@ -128,7 +143,7 @@ class Handler(Protocol):
         """Store the sanitised result. Must tolerate any dict."""
 
 
-Caller = Callable[[str, str, dict, str], BrainResult]
+Caller = Callable[..., BrainResult]  # (prompt, system, schema, model[, tools, max_turns, timeout])
 
 
 def daily_cap(model: str) -> int:
@@ -136,10 +151,9 @@ def daily_cap(model: str) -> int:
 
 
 def used_today(conn: sqlite3.Connection, model: str, now: datetime) -> int:
-    day = iso(now)[:10]
     return conn.execute(
         "SELECT count(*) FROM llm_jobs WHERE model = ? AND started_at >= ? AND called = 1",
-        (model, f"{day}T00:00:00Z")).fetchone()[0]
+        (model, day_start(now))).fetchone()[0]
 
 
 def budget_left(conn: sqlite3.Connection, model: str, now: datetime) -> int:
@@ -165,17 +179,40 @@ def _set(conn: sqlite3.Connection, key: str, value: str) -> None:
 
 
 def enqueue(conn: sqlite3.Connection, kind: str, payload: dict, model: str, priority: int,
-            now: datetime, dedupe: str | None = None) -> int | None:
-    """Queue a job. With `dedupe`, a job of that key that is still queued is not repeated."""
-    if dedupe is not None and conn.execute(
-            "SELECT 1 FROM llm_jobs WHERE dedupe = ? AND status = 'queued'", (dedupe,)).fetchone():
-        return None
+            now: datetime) -> int:
+    """Queue a job. Planners call `may_plan` first; this only records it."""
     cur = conn.execute(
-        "INSERT INTO llm_jobs (kind, payload, model, priority, status, dedupe, created_at) "
-        "VALUES (?, ?, ?, ?, 'queued', ?, ?)",
-        (kind, json.dumps(payload), model, priority, dedupe, iso(now)))
+        "INSERT INTO llm_jobs (kind, payload, model, priority, status, created_at) "
+        "VALUES (?, ?, ?, ?, 'queued', ?)", (kind, json.dumps(payload), model, priority, iso(now)))
     conn.commit()
     return cur.lastrowid
+
+
+def may_plan(conn: sqlite3.Connection, kind: str, now: datetime, gap_minutes: float,
+             daily_cap: int) -> bool:
+    """Whether a planner may queue another job of this kind right now.
+
+    Every planner goes through this, so no kind can queue faster than its gap, more
+    often than its daily cap, or while one of its jobs is still waiting or running.
+    A job that fails or comes back incomplete therefore cannot be re-asked in a loop.
+    """
+    if conn.execute("SELECT 1 FROM llm_jobs WHERE kind = ? AND status IN ('queued', 'running')",
+                    (kind,)).fetchone():
+        return False
+    row = conn.execute("SELECT count(*) AS today, max(created_at) AS last FROM llm_jobs "
+                       "WHERE kind = ? AND created_at >= ?", (kind, day_start(now))).fetchone()
+    if row["today"] >= daily_cap:
+        return False
+    return not (row["last"] and row["last"] > iso(now - timedelta(minutes=gap_minutes)))
+
+
+def recover(conn: sqlite3.Connection, now: datetime) -> int:
+    """At start-up: a job left 'running' means the process died mid-call. Its call was
+    already counted; it is marked failed so it is neither lost nor silently repeated."""
+    n = conn.execute("UPDATE llm_jobs SET status = 'failed', error = 'interrupted', finished_at = ? "
+                     "WHERE status = 'running'", (iso(now),)).rowcount
+    conn.commit()
+    return n
 
 
 def run_next(conn: sqlite3.Connection, handlers: dict[str, Handler], now: datetime,
@@ -219,10 +256,20 @@ def run_next(conn: sqlite3.Connection, handlers: dict[str, Handler], now: dateti
         return finish("skipped")
 
     prompt, system, schema = built
+    # Count the call BEFORE making it. If this process dies mid-call, the ledger already
+    # shows it and the job is not queued any more, so a crash cannot repeat it for free.
+    conn.execute("UPDATE llm_jobs SET status = 'running', called = 1, started_at = ? WHERE id = ?",
+                 (iso(now), job["id"]))
+    conn.commit()
+    extra = ()
+    if getattr(handler, "tools", ""):
+        extra = (handler.tools, getattr(handler, "max_turns", 12), getattr(handler, "timeout", 420))
     try:
-        res = caller(prompt, system, schema, job["model"])
+        res = caller(prompt, system, schema, job["model"], *extra)
     except BrainPaused as e:
-        # The job stays queued; nothing runs until the pause expires.
+        # Refused before any work was done: not counted, and the job waits for the pause to end.
+        conn.execute("UPDATE llm_jobs SET status = 'queued', called = 0, started_at = NULL "
+                     "WHERE id = ?", (job["id"],))
         _set(conn, "llm_paused_until", iso(now + timedelta(hours=e.hours)))
         _set(conn, "llm_pause_reason", str(e)[:300])
         conn.commit()
@@ -295,3 +342,21 @@ def as_dict_list(value: Any, limit: int) -> list[dict]:
     if not isinstance(value, list):
         return []
     return [v for v in value if isinstance(v, dict)][:limit]
+
+
+def json_list(text: str | None) -> list:
+    """A stored JSON list, or [] for anything damaged."""
+    try:
+        value = json.loads(text or "[]")
+    except ValueError:
+        return []
+    return value if isinstance(value, list) else []
+
+
+def json_dict(text: str | None) -> dict:
+    """A stored JSON object, or {} for anything damaged."""
+    try:
+        value = json.loads(text or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
