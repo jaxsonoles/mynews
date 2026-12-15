@@ -60,9 +60,9 @@ export function Recent() {
     <Tabs value={value} onValueChange={(v) => setLane(v === "all" ? null : (v as Lane))}>
       <div className="-mx-4 overflow-x-auto px-4">
         <TabsList variant="line">
-          <TabsTrigger value="all">All</TabsTrigger>
+          <TabsTrigger className="flex-none" value="all">All</TabsTrigger>
           {LANES.map((l) => (
-            <TabsTrigger key={l.id} value={l.id}>
+            <TabsTrigger className="flex-none" key={l.id} value={l.id}>
               {l.label}
             </TabsTrigger>
           ))}
@@ -71,7 +71,7 @@ export function Recent() {
 
       <TabsContent value={value}>
         {newCount > 0 && (
-          <div className="sticky top-16 z-10 flex justify-center py-2">
+          <div className="sticky top-11 z-10 flex justify-center py-2">
             <Button size="sm" onClick={showNew} className="shadow-md">
               <ArrowUp />
               {newCount} new {newCount === 1 ? "story" : "stories"}

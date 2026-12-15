@@ -13,7 +13,7 @@ function Group({ title, hint, ideas }: { title: string; hint?: string; ideas: Id
   if (ideas.length === 0) return null
   return (
     <section className="pt-4">
-      <h2 className="font-medium">{title}</h2>
+      <h2 className="text-xl leading-tight font-bold">{title}</h2>
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
       {ideas.map((idea, i) => (
         <Fragment key={idea.id}>
@@ -38,10 +38,10 @@ export function Ideas() {
   return (
     <Tabs defaultValue="sparks">
       <TabsList variant="line">
-        <TabsTrigger value="sparks">Sparks</TabsTrigger>
-        <TabsTrigger value="board">Board</TabsTrigger>
-        <TabsTrigger value="archive">Archive</TabsTrigger>
-        <TabsTrigger value="signals">Signals</TabsTrigger>
+        <TabsTrigger className="flex-none" value="sparks">Sparks</TabsTrigger>
+        <TabsTrigger className="flex-none" value="board">Board</TabsTrigger>
+        <TabsTrigger className="flex-none" value="archive">Archive</TabsTrigger>
+        <TabsTrigger className="flex-none" value="signals">Signals</TabsTrigger>
       </TabsList>
 
       <TabsContent value="sparks">

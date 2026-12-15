@@ -3,6 +3,7 @@ import { Check, Plus, X } from "lucide-react"
 import { useState } from "react"
 
 import { Notice, StoryListSkeleton } from "@/components/story-list"
+import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -38,9 +39,9 @@ export function Profile() {
   return (
     <Tabs defaultValue="profile">
       <TabsList variant="line">
-        <TabsTrigger value="profile">Profile</TabsTrigger>
-        <TabsTrigger value="usage">Usage</TabsTrigger>
-        <TabsTrigger value="sources">Sources</TabsTrigger>
+        <TabsTrigger className="flex-none" value="profile">Profile</TabsTrigger>
+        <TabsTrigger className="flex-none" value="usage">Usage</TabsTrigger>
+        <TabsTrigger className="flex-none" value="sources">Sources</TabsTrigger>
       </TabsList>
       <TabsContent value="profile">
         <Lines />
@@ -74,7 +75,7 @@ function Lines() {
     <div className="flex flex-col gap-8 py-4">
       {suggested.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="font-medium">Suggested by the model</h2>
+          <h2 className="text-xl leading-tight font-bold">Suggested by the model</h2>
           <p className="text-sm text-muted-foreground">
             Nothing here affects ranking until you accept it.
           </p>
@@ -108,9 +109,10 @@ function Lines() {
         </section>
       )}
 
+      <Appearance />
       {SECTIONS.map((section) => (
         <section key={section.kind} className="flex flex-col gap-2">
-          <h2 className="font-medium">{section.title}</h2>
+          <h2 className="text-xl leading-tight font-bold">{section.title}</h2>
           <p className="text-sm text-muted-foreground">{section.hint}</p>
           <ul className="flex flex-col">
             {entries
@@ -129,6 +131,34 @@ function Lines() {
         </section>
       ))}
     </div>
+  )
+}
+
+const THEMES = [
+  { id: "light", label: "Paper" },
+  { id: "dark", label: "Night" },
+  { id: "system", label: "Match device" },
+] as const
+
+function Appearance() {
+  const { theme, setTheme } = useTheme()
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-xl leading-tight font-bold">Appearance</h2>
+      <div className="flex gap-2">
+        {THEMES.map(({ id, label }) => (
+          <Button
+            key={id}
+            size="sm"
+            variant={theme === id ? "default" : "outline"}
+            aria-pressed={theme === id}
+            onClick={() => setTheme(id)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+    </section>
   )
 }
 
@@ -204,7 +234,7 @@ function Usage() {
   return (
     <div className="flex flex-col gap-6 py-4 text-sm">
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium">Model calls today</h2>
+        <h2 className="text-xl leading-tight font-bold">Model calls today</h2>
         <p className="text-muted-foreground">
           These share your own Claude limits, so each model has a hard daily cap.
         </p>
@@ -228,7 +258,7 @@ function Usage() {
       </section>
       <Separator />
       <section className="flex flex-col gap-2">
-        <h2 className="font-medium">Learning from your feedback</h2>
+        <h2 className="text-xl leading-tight font-bold">Learning from your feedback</h2>
         {learning ? (
           <p className="text-muted-foreground">
             {learning.labels} stories with feedback ({learning.positive} liked, {learning.negative} not).{" "}

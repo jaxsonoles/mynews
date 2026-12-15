@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ChevronDown } from "lucide-react"
 import { useState } from "react"
 
+import { Kicker } from "@/components/kicker"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { learnApi } from "@/lib/api"
@@ -16,36 +17,27 @@ export function DailyBriefCard() {
   if (!brief) return null
 
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="mt-2 rounded-lg bg-muted p-4">
-      <CollapsibleTrigger asChild>
-        <Button variant="ghost" className="group -m-2 h-auto w-[calc(100%+1rem)] justify-between gap-3 p-2 text-left whitespace-normal">
-          <span className="flex flex-col gap-0.5">
-            <span className="text-xs font-medium text-muted-foreground">
-              Daily brief · written {timeAgo(brief.created_at)}
-            </span>
-            <span className="text-base leading-snug font-medium">{brief.headline}</span>
-          </span>
-          <ChevronDown className="shrink-0 transition-transform group-data-[state=open]:rotate-180" />
-        </Button>
-      </CollapsibleTrigger>
+    <Collapsible open={open} onOpenChange={setOpen} className="border-b pt-3.5 pb-4">
+      <Kicker parts={["Daily brief", `written ${timeAgo(brief.created_at)}`]} />
+      <h2 className="mt-1 text-[1.7rem] leading-[1.12] font-bold tracking-tight text-balance">{brief.headline}</h2>
       {!open && (
-        <ul className="mt-3 flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
+        <ul className="mt-2.5 flex flex-col gap-1 text-base leading-snug">
           {brief.themes.map((t, i) => (
-            <li key={i}>{t.title}</li>
+            <li key={i} className="border-l border-kicker pl-2.5">{t.title}</li>
           ))}
         </ul>
       )}
       <CollapsibleContent>
-        <ol className="mt-4 flex flex-col gap-4 text-sm">
+        <ol className="mt-4 flex flex-col gap-5 text-base">
           {brief.themes.map((t, i) => (
             <li key={i} className="flex flex-col gap-1">
-              <h3 className="font-medium">{t.title}</h3>
+              <h3 className="text-lg leading-tight font-bold">{t.title}</h3>
               <p>{t.what_happened}</p>
-              {t.why_it_matters && <p className="text-muted-foreground">{t.why_it_matters}</p>}
-              <ul className="flex flex-col gap-0.5 text-xs">
+              {t.why_it_matters && <p className="text-[0.95rem] italic">{t.why_it_matters}</p>}
+              <ul className="flex flex-col gap-1 text-sm">
                 {t.stories.map((s) => (
                   <li key={s.id}>
-                    <a href={`#read/${s.id}`} className="underline underline-offset-4">
+                    <a href={`#read/${s.id}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
                       {s.title}
                     </a>
                   </li>
@@ -56,7 +48,7 @@ export function DailyBriefCard() {
         </ol>
         {brief.watch.length > 0 && (
           <div className="mt-4 text-sm">
-            <h3 className="font-medium">Worth checking again</h3>
+            <h3 className="text-lg leading-tight font-bold">Worth checking again</h3>
             <ul className="mt-1 flex flex-col gap-1 text-muted-foreground">
               {brief.watch.map((w, i) => (
                 <li key={i}>{w}</li>
@@ -65,6 +57,12 @@ export function DailyBriefCard() {
           </div>
         )}
       </CollapsibleContent>
+      <CollapsibleTrigger asChild>
+        <Button variant="text" size="text" className="group mt-1">
+          {open ? "Close the brief" : "Read the brief"}
+          <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
+        </Button>
+      </CollapsibleTrigger>
     </Collapsible>
   )
 }

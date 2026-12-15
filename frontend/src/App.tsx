@@ -1,4 +1,3 @@
-import { Bookmark, GraduationCap, Lightbulb, Radio, Search as SearchIcon, Star, User } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { ConnectionNotice } from "@/components/connection-notice"
@@ -14,14 +13,16 @@ import { Search } from "@/pages/search"
 import { Top } from "@/pages/top"
 
 const VIEWS = [
-  { id: "top", label: "Top", icon: Star, page: Top },
-  { id: "recent", label: "Recent", icon: Radio, page: Recent },
-  { id: "ideas", label: "Ideas", icon: Lightbulb, page: Ideas },
-  { id: "learn", label: "Learn", icon: GraduationCap, page: Learn },
-  { id: "saved", label: "Saved", icon: Bookmark, page: Saved },
-  { id: "search", label: "Search", icon: SearchIcon, page: Search },
-  { id: "profile", label: "Profile", icon: User, page: Profile },
+  { id: "top", label: "Top", page: Top },
+  { id: "recent", label: "Recent", page: Recent },
+  { id: "ideas", label: "Ideas", page: Ideas },
+  { id: "learn", label: "Learn", page: Learn },
+  { id: "saved", label: "Saved", page: Saved },
+  { id: "search", label: "Search", page: Search },
+  { id: "profile", label: "Profile", page: Profile },
 ] as const
+
+const TODAY = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" })
 
 type ViewId = (typeof VIEWS)[number]["id"]
 
@@ -63,17 +64,21 @@ export function App() {
         onValueChange={(v) => (window.location.hash = v)}
         className={cn("mx-auto flex min-h-svh max-w-2xl flex-col gap-0 px-4", reading !== null && "hidden")}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 bg-background">
-          <h1 className="text-lg font-semibold tracking-tight">MyNews</h1>
-          <TabsList>
-            {VIEWS.map(({ id, label, icon: Icon }) => (
-              <TabsTrigger key={id} value={id} aria-label={label}>
-                <Icon />
-                <span className="hidden md:inline">{label}</span>
+        <header className="flex items-baseline justify-between gap-4 border-b-3 border-double border-foreground pt-5 pb-1.5">
+          <h1 className="text-[1.75rem] leading-none font-bold tracking-tight">MyNews</h1>
+          <time className="kicker text-sm" dateTime={new Date().toLocaleDateString("en-CA")}>
+            {TODAY.format(new Date())}
+          </time>
+        </header>
+        <div className="sticky top-0 z-20 -mx-4 overflow-x-auto bg-background px-4">
+          <TabsList variant="line" className="w-full min-w-fit justify-between gap-1.5 border-b border-foreground group-data-horizontal/tabs:h-11 sm:justify-start sm:gap-5">
+            {VIEWS.map(({ id, label }) => (
+              <TabsTrigger key={id} value={id} className="flex-none text-sm tracking-wide sm:text-base">
+                {label}
               </TabsTrigger>
             ))}
           </TabsList>
-        </header>
+        </div>
         <main className="flex-1 pb-16">
           {VIEWS.map(({ id, page: Page }) => (
             <TabsContent key={id} value={id}>

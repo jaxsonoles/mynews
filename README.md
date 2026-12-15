@@ -8,6 +8,10 @@ for things worth building.
 **Open it:** https://server.example.ts.net:8444 (on the tailnet only). On an
 iPhone, use Share → Add to Home Screen to install it as an app.
 
+**"Can't reach your server"** means Tailscale is off on that device: switch it on and
+the page reconnects by itself. Until then you can read what was loaded last, including
+articles you had opened. Turning on *VPN On Demand* in the Tailscale app avoids it.
+
 ## What you see
 
 | Tab | What it is |
@@ -18,14 +22,14 @@ iPhone, use Share → Add to Home Screen to install it as an app.
 | **Learn** | The concepts that keep coming up this week with a plain explanation, which kinds of change are gathering day by day, and the news that touches each open problem in your profile. |
 | **Saved** | Stories you kept. |
 | **Search** | Every story collected. |
-| **Profile** | The lines of text that steer everything, how much of the day's model budget is used, and the health of each source. |
+| **Profile** | The lines of text that steer everything, the appearance (Paper, Night or match the device), how much of the day's model budget is used, and the health of each source. |
 
 Tap a headline to **read the story inside the app**, in the same layout whoever
 published it: a short summary and why it matters, then the article text from the
 most trusted outlet that serves it in full, with the other outlets one tap away.
 Paywalled pages show only what is freely available.
 
-On a story: 👍 and 👎 teach the ranking, ✕ hides it, **Videos** searches YouTube for
+On a story: **More** and **Less** teach the ranking, **Hide** removes it, **Videos** searches YouTube for
 the headline, and **Details** shows who else reported it, plain explanations of the
 concepts involved, and why you are seeing it.
 

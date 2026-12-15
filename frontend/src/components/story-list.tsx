@@ -4,13 +4,14 @@ import type { Story } from "@/lib/api"
 
 import { StoryCard } from "./story-card"
 
-export function StoryList({ stories, surface }: { stories: Story[]; surface: string }) {
+/** `from` is where this part starts when one feed is shown in parts. */
+export function StoryList({ stories, surface, from = 0 }: { stories: Story[]; surface: string; from?: number }) {
   return (
     <div>
       {stories.map((story, i) => (
         <div key={story.id}>
           {i > 0 && <Separator />}
-          <StoryCard story={story} surface={surface} position={i} />
+          <StoryCard story={story} surface={surface} position={from + i} />
         </div>
       ))}
     </div>
@@ -32,5 +33,5 @@ export function StoryListSkeleton({ rows = 6 }: { rows?: number }) {
 }
 
 export function Notice({ children }: { children: React.ReactNode }) {
-  return <p className="py-12 text-center text-sm text-muted-foreground">{children}</p>
+  return <p className="py-12 text-center text-base text-balance text-muted-foreground italic">{children}</p>
 }

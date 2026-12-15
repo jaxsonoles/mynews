@@ -105,7 +105,7 @@ class Triage:
                 "why = ?, concepts = ? WHERE id = ? AND triaged_at IS NULL",
                 (stamp, brain.as_int(item.get("significance"), 0, 10, 0),
                  json.dumps(brain.as_enum_list(item.get("signals"), SIGNAL_NAMES, 4)),
-                 brain.as_str(item.get("summary"), 600), brain.as_str(item.get("why_it_matters"), 300),
+                 brain.as_prose(item.get("summary"), 600), brain.as_prose(item.get("why_it_matters"), 300),
                  json.dumps(concepts), sid))
             for name in concepts:
                 conn.execute("INSERT OR IGNORE INTO concepts (key, name) VALUES (?, ?)",

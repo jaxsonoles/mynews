@@ -6,6 +6,7 @@ import "./index.css"
 import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { connection } from "@/lib/http.ts"
+import { followNewVersions } from "@/lib/new-version.ts"
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,9 +26,11 @@ connection.onReload((hadCopies) => {
   })
 })
 
+followNewVersions()
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ThemeProvider>
+    <ThemeProvider defaultTheme="light">
       <QueryClientProvider client={queryClient}>
         <App />
       </QueryClientProvider>

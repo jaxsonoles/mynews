@@ -14,6 +14,14 @@ const markSavedCopy = {
   },
 }
 
+/** The proxy's own error page while the app restarts counts as no answer. */
+const proxyErrorIsFailure = {
+  fetchDidSucceed: async ({ response }: { response: Response }) => {
+    if (response.status >= 502 && response.status <= 504) throw new Error("app not running")
+    return response
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -36,14 +44,14 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         importScripts: ["offline.js"],
-        globPatterns: ["assets/*.{js,css}", "assets/geist-latin-wght-*.woff2"],
+        globPatterns: ["assets/*.{js,css}", "assets/source-serif-4-latin-wght-*.woff2"],
         navigateFallback: null,
         dontCacheBustURLsMatching: /^assets\//,
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.mode === "navigate",
             handler: "NetworkFirst",
-            options: { cacheName: "mynews-shell", networkTimeoutSeconds: 3 },
+            options: { cacheName: "mynews-shell", networkTimeoutSeconds: 3, plugins: [proxyErrorIsFailure] },
           },
           {
             // The files of whichever version the saved page belongs to, so the two always
@@ -62,7 +70,7 @@ export default defineConfig({
               networkTimeoutSeconds: 4,
               expiration: { maxEntries: 150, maxAgeSeconds: 7 * 24 * 3600 },
               cacheableResponse: { statuses: [200] },
-              plugins: [markSavedCopy],
+              plugins: [markSavedCopy, proxyErrorIsFailure],
             },
           },
         ],
@@ -73,8 +81,8 @@ export default defineConfig({
         description: "Personal news intelligence",
         display: "standalone",
         start_url: "/",
-        background_color: "#ffffff",
-        theme_color: "#ffffff",
+        background_color: "#f5efe2",
+        theme_color: "#f5efe2",
         icons: [
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },

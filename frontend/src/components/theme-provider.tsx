@@ -111,6 +111,10 @@ export function ThemeProvider({
 
       root.classList.remove("light", "dark")
       root.classList.add(resolvedTheme)
+      // The phone's status bar takes the colour of the page.
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute("content", getComputedStyle(root).getPropertyValue("--background").trim())
 
       if (restoreTransitions) {
         restoreTransitions()

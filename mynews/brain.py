@@ -11,6 +11,7 @@ either a dict or one of two exceptions, and never raises anything else.
 """
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import tempfile
@@ -309,6 +310,27 @@ def as_str(value: Any, limit: int) -> str:
     # response that carries it.
     text = " ".join(value.split()).encode("utf-8", "ignore").decode("utf-8")
     return text[:limit]
+
+
+# A sentence end: its punctuation, any closing quote or bracket, then a space.
+_SENTENCE_END = re.compile(r"""[.!?]["'”’)]*(?= )""")
+
+
+def as_prose(value: Any, limit: int) -> str:
+    """Text to be read as sentences. If too long, it ends at the last whole sentence that
+    fits, or failing that after a whole word."""
+    text = as_str(value, 10_000)
+    if len(text) <= limit:
+        return text
+    ends = [m.end() for m in _SENTENCE_END.finditer(text) if m.end() <= limit]
+    # Stopping after a very short first sentence would lose more than an ellipsis does.
+    if ends and ends[-1] >= limit // 2:
+        return text[:ends[-1]]
+    room = max(limit - 1, 0)
+    head = text[:room]
+    if not text[room].isspace() and " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return (head.rstrip(" ,;:") + "…")[:limit]
 
 
 def as_int(value: Any, lo: int, hi: int, default: int) -> int:

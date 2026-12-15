@@ -39,7 +39,7 @@ BRIEF_SYSTEM = (
     "From the stories, find the few THEMES that matter today: several stories that are really "
     "one development, or one story big enough to stand alone. For each theme write what "
     "happened, using only what the stories say, and why it matters to someone deciding what to "
-    "build. Cite the ids of the stories each theme rests on; a theme with no story is not "
+    "build, in at most 90 words each. Cite the ids of the stories each theme rests on; a theme with no story is not "
     "allowed. Prefer themes backed by more than one story.\n"
     "headline: one plain sentence for the day as a whole.\n"
     "watch: up to four things that are not resolved yet and worth checking again in a few days "
@@ -91,11 +91,11 @@ class Brief:
         for t in brain.as_dict_list(data.get("themes"), tuning.BRIEF_THEMES * 2):
             raw = t.get("story_ids") if isinstance(t.get("story_ids"), list) else []
             ids = list(dict.fromkeys(i for i in raw if isinstance(i, int) and not isinstance(i, bool) and i in sent))
-            title, what = brain.as_str(t.get("title"), 120), brain.as_str(t.get("what_happened"), 600)
+            title, what = brain.as_str(t.get("title"), 120), brain.as_prose(t.get("what_happened"), 900)
             if not title or not what or not ids:
                 continue   # a theme must rest on stories the model was actually shown
             themes.append({"title": title, "what_happened": what,
-                           "why_it_matters": brain.as_str(t.get("why_it_matters"), 400), "story_ids": ids[:8]})
+                           "why_it_matters": brain.as_prose(t.get("why_it_matters"), 500), "story_ids": ids[:8]})
             if len(themes) == tuning.BRIEF_THEMES:
                 break
         if not themes:
@@ -133,8 +133,8 @@ def latest_brief(conn: sqlite3.Connection) -> dict | None:
             if s and s["id"] not in {x["id"] for x in stories}:
                 stories.append({"id": s["id"], "title": s["title"]})
         themes.append({"title": brain.as_str(t.get("title"), 120),
-                       "what_happened": brain.as_str(t.get("what_happened"), 600),
-                       "why_it_matters": brain.as_str(t.get("why_it_matters"), 400), "stories": stories})
+                       "what_happened": brain.as_prose(t.get("what_happened"), 900),
+                       "why_it_matters": brain.as_prose(t.get("why_it_matters"), 500), "stories": stories})
     return {"day": row["day"], "created_at": row["created_at"],
             "headline": brain.as_str(brief.get("headline"), 240), "themes": themes,
             "watch": brain.as_str_list(brief.get("watch"), 4, 200)}

@@ -1,15 +1,6 @@
-import {
-  Bookmark,
-  ChevronDown,
-  ExternalLink,
-  MessageSquare,
-  PlayCircle,
-  ThumbsDown,
-  ThumbsUp,
-  X,
-} from "lucide-react"
+import { ChevronDown, ExternalLink } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { Kicker } from "@/components/kicker"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Progress } from "@/components/ui/progress"
@@ -31,117 +22,95 @@ export function StoryCard({ story, surface, position }: Props) {
     vote.mutate({ id: story.id, value: story.vote === value ? 0 : value })
 
   return (
-    <article className="flex flex-col gap-2 py-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <Badge variant="secondary">{laneLabel(story.lane)}</Badge>
-        {slot && <Badge variant="outline">{slot}</Badge>}
-        <span>{lead?.domain}</span>
-        <span aria-hidden>·</span>
-        <time dateTime={story.published_at}>{timeAgo(story.published_at)}</time>
-        {story.n_domains > 1 && (
-          <>
-            <span aria-hidden>·</span>
-            <span className="font-medium text-foreground">{story.n_domains} outlets</span>
-          </>
-        )}
-        {story.reliability === "unverified" && <Badge variant="outline">Unverified source</Badge>}
-      </div>
-
-      <h2 className="text-base leading-snug font-medium text-balance">
+    <article className="flex flex-col gap-1.5 pt-3.5 pb-1.5">
+      <Kicker
+        parts={[
+          laneLabel(story.lane),
+          slot,
+          lead?.domain,
+          <time dateTime={story.published_at}>{timeAgo(story.published_at)}</time>,
+          story.n_domains > 1 && `${story.n_domains} outlets`,
+          story.reliability === "unverified" && "Unverified source",
+          ...story.signals.map((s) => SIGNAL_LABEL[s] ?? s),
+        ]}
+      />
+      <h2 className="text-[1.35rem] leading-[1.2] font-bold text-balance">
         <a href={`#read/${story.id}`} className="underline-offset-4 hover:underline">
           {story.title}
         </a>
       </h2>
-
       {story.summary && (
-        <p className={cn("text-sm text-muted-foreground", !story.summarised && "line-clamp-3")}>
+        <p className={cn("text-base leading-normal", !story.summarised && "line-clamp-3")}>
           {story.summary}
         </p>
       )}
-      {story.why && (
-        <p className="text-sm">
-          <span className="font-medium">Why it matters. </span>
-          {story.why}
-        </p>
-      )}
-      {story.signals.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {story.signals.map((s) => (
-            <Badge key={s} variant="outline">
-              {SIGNAL_LABEL[s] ?? s}
-            </Badge>
-          ))}
-        </div>
-      )}
+      {story.why && <p className="text-[0.95rem] leading-snug italic">Why it matters: {story.why}</p>}
 
       <Collapsible>
-        <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+        <div className="flex flex-wrap items-center gap-x-3.5">
           <Button
-            variant="ghost"
-            size="sm"
+            variant="text"
+            size="text"
             aria-pressed={story.saved}
             onClick={() => setSaved.mutate({ id: story.id, saved: !story.saved })}
           >
-            <Bookmark className={cn(story.saved && "fill-current")} />
             {story.saved ? "Saved" : "Save"}
           </Button>
           <Button
-            variant="ghost"
-            size="icon-sm"
+            variant="text"
+            size="text"
             aria-label="More like this"
             aria-pressed={story.vote === 1}
             onClick={() => toggleVote(1)}
           >
-            <ThumbsUp className={cn(story.vote === 1 && "fill-current")} />
+            More
           </Button>
           <Button
-            variant="ghost"
-            size="icon-sm"
+            variant="text"
+            size="text"
             aria-label="Less like this"
             aria-pressed={story.vote === -1}
             onClick={() => toggleVote(-1)}
           >
-            <ThumbsDown className={cn(story.vote === -1 && "fill-current")} />
+            Less
           </Button>
           <Button
-            variant="ghost"
-            size="icon-sm"
+            variant="text"
+            size="text"
             aria-label="Hide this story"
             onClick={() => dismiss.mutate(story.id)}
           >
-            <X />
+            Hide
           </Button>
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="text" size="text" asChild>
             <a
               href={story.video_url}
               target="_blank"
               rel="noreferrer"
               onClick={() => api.event("video", story.id, surface, position)}
             >
-              <PlayCircle />
               Videos
             </a>
           </Button>
           {discussion && (
-            <Button variant="ghost" size="sm" asChild>
+            <Button variant="text" size="text" asChild>
               <a href={discussion.extra.discussion} target="_blank" rel="noreferrer">
-                <MessageSquare />
-                {discussion.extra.comments ?? 0}
+                {discussion.extra.comments ?? 0} comments
               </a>
             </Button>
           )}
           <CollapsibleTrigger asChild>
-            <Button variant="ghost" size="sm" className="group">
+            <Button variant="text" size="text" className="group">
               Details
               <ChevronDown className="transition-transform group-data-[state=open]:rotate-180" />
             </Button>
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent>
-          <div className="mt-2 flex flex-col gap-4 border-l pl-3 text-sm">
+          <div className="mt-1 mb-3 flex flex-col gap-4 border-l border-foreground pl-3 text-[0.95rem]">
             {story.concepts.length > 0 && (
               <section className="flex flex-col gap-3">
-                <h3 className="text-xs font-medium text-muted-foreground">Explain</h3>
+                <h3 className="kicker text-sm text-kicker">Explain</h3>
                 {story.concepts.map((c) => (
                   <div key={c.name} className="flex flex-col gap-1">
                     <span className="font-medium">{c.wiki?.title ?? c.name}</span>
@@ -152,7 +121,7 @@ export function StoryCard({ story, surface, position }: Props) {
                           href={c.wiki.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 underline underline-offset-4"
+                          className="inline-flex items-center gap-1 underline decoration-border underline-offset-4 hover:decoration-foreground"
                         >
                           Wikipedia <ExternalLink className="size-3" />
                         </a>
@@ -161,7 +130,7 @@ export function StoryCard({ story, surface, position }: Props) {
                         href={c.video_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 underline underline-offset-4"
+                        className="inline-flex items-center gap-1 underline decoration-border underline-offset-4 hover:decoration-foreground"
                       >
                         Explainer videos <ExternalLink className="size-3" />
                       </a>
@@ -173,7 +142,7 @@ export function StoryCard({ story, surface, position }: Props) {
 
             {story.items.length > 1 && (
               <section className="flex flex-col gap-2">
-                <h3 className="text-xs font-medium text-muted-foreground">
+                <h3 className="kicker text-sm text-kicker">
                   Also reported by
                 </h3>
                 <ul className="flex flex-col gap-2">
@@ -203,7 +172,7 @@ export function StoryCard({ story, surface, position }: Props) {
 
             {story.relevance != null && (
               <section className="flex flex-col gap-2">
-                <h3 className="text-xs font-medium text-muted-foreground">Why you are seeing this</h3>
+                <h3 className="kicker text-sm text-kicker">Why you are seeing this</h3>
                 <Meter label="Fit with your profile" value={story.relevance} />
                 <Meter label="Impact" value={story.impact} />
                 <p className="text-xs text-muted-foreground">

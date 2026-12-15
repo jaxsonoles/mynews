@@ -38,7 +38,7 @@ export function OwnIdeaForm() {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <form
-          className="mt-3 flex flex-col gap-3 rounded-lg bg-muted p-4"
+          className="mt-3 flex flex-col gap-3 border border-foreground bg-card p-3.5"
           onSubmit={(e) => {
             e.preventDefault()
             if (ready) add.mutate()
