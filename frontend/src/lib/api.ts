@@ -1,3 +1,5 @@
+import { send } from "./http"
+
 export type Lane = "ai" | "labs" | "analysis" | "papers" | "code" | "world" | "ideas"
 export type Slot = "for-you" | "adjacent" | "outside" | "wildcard"
 
@@ -95,7 +97,7 @@ export type Status = {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init)
+  const res = await send(path, init)
   if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
   return res.status === 204 ? (undefined as T) : res.json()
 }
@@ -210,10 +212,10 @@ export const ideasApi = {
       limits: { sparks_per_day: number; validating: number }
     }>("/api/ideas"),
   setStatus: async (id: number, status: IdeaStatus, reason = "") => {
-    await refusable(await fetch(`/api/ideas/${id}`, json("PATCH", { status, reason })))
+    await refusable(await send(`/api/ideas/${id}`, json("PATCH", { status, reason })))
   },
   add: async (idea: { title: string; what: string; who: string; problem: string }) => {
-    await refusable(await fetch("/api/ideas", json("POST", idea)))
+    await refusable(await send("/api/ideas", json("POST", idea)))
   },
   signals: () => request<{ stories: Story[] }>("/api/signals"),
 }

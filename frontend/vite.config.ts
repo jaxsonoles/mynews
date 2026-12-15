@@ -4,18 +4,69 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 
+/** Marks an answer that came from the phone's own copies (read in src/lib/http.ts). */
+const markSavedCopy = {
+  cachedResponseWillBeUsed: async ({ cachedResponse }: { cachedResponse?: Response }) => {
+    if (!cachedResponse) return null
+    const headers = new Headers(cachedResponse.headers)
+    headers.set("x-saved-copy", "1")
+    return new Response(cachedResponse.body, { status: cachedResponse.status, headers })
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      // The manifest makes the app installable. There is deliberately no caching
-      // service worker: the app is useless offline, and a cached shell kept showing
-      // the previous version after a deploy. `selfDestroying` ships a worker whose
-      // only job is to remove the caching one from browsers that already have it.
-      selfDestroying: true,
-      includeAssets: ["icon.svg", "apple-touch-icon-180x180.png"],
+      registerType: "autoUpdate",
+      // Not a separate file: fetching one would block the page while the server hangs.
+      injectRegister: "inline",
+      includeAssets: [],
+      includeManifestIcons: false,
+      // Network first, always: a saved copy is used only when the server does not answer,
+      // so a deploy shows on the next load. Never precache index.html: the first version
+      // did, and phones kept showing it. `offline.js` clears that one out.
+      workbox: {
+        cacheId: "mynews",
+        // A new version takes over at once. The plugin sets these itself only when
+        // injectRegister is "auto"; without them a phone keeps the old version for as
+        // long as any tab stays open.
+        skipWaiting: true,
+        clientsClaim: true,
+        importScripts: ["offline.js"],
+        globPatterns: ["assets/*.{js,css}", "assets/geist-latin-wght-*.woff2"],
+        navigateFallback: null,
+        dontCacheBustURLsMatching: /^assets\//,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkFirst",
+            options: { cacheName: "mynews-shell", networkTimeoutSeconds: 3 },
+          },
+          {
+            // The files of whichever version the saved page belongs to, so the two always
+            // match even if a newer service worker is only half installed.
+            urlPattern: /\/assets\//,
+            handler: "CacheFirst",
+            options: { cacheName: "mynews-assets", expiration: { maxEntries: 40 } },
+          },
+          {
+            // Only what is worth reading offline. Never the health probe or the stream.
+            urlPattern:
+              /\/api\/(top|recent|saved|brief|learn|ideas|signals|profile|stories\/\d+\/read)(\?[^/]*)?$/,
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "mynews-api",
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 150, maxAgeSeconds: 7 * 24 * 3600 },
+              cacheableResponse: { statuses: [200] },
+              plugins: [markSavedCopy],
+            },
+          },
+        ],
+      },
       manifest: {
         name: "MyNews",
         short_name: "MyNews",
