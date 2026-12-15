@@ -1,9 +1,10 @@
-import { Bookmark, Lightbulb, Radio, Search as SearchIcon, Star, User } from "lucide-react"
+import { Bookmark, GraduationCap, Lightbulb, Radio, Search as SearchIcon, Star, User } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import { Ideas } from "@/pages/ideas"
+import { Learn } from "@/pages/learn"
 import { Profile } from "@/pages/profile"
 import { Reader } from "@/pages/reader"
 import { Recent } from "@/pages/recent"
@@ -15,6 +16,7 @@ const VIEWS = [
   { id: "top", label: "Top", icon: Star, page: Top },
   { id: "recent", label: "Recent", icon: Radio, page: Recent },
   { id: "ideas", label: "Ideas", icon: Lightbulb, page: Ideas },
+  { id: "learn", label: "Learn", icon: GraduationCap, page: Learn },
   { id: "saved", label: "Saved", icon: Bookmark, page: Saved },
   { id: "search", label: "Search", icon: SearchIcon, page: Search },
   { id: "profile", label: "Profile", icon: User, page: Profile },
@@ -65,7 +67,7 @@ export function App() {
             {VIEWS.map(({ id, label, icon: Icon }) => (
               <TabsTrigger key={id} value={id} aria-label={label}>
                 <Icon />
-                <span className="hidden sm:inline">{label}</span>
+                <span className="hidden md:inline">{label}</span>
               </TabsTrigger>
             ))}
           </TabsList>

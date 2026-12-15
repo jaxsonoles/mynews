@@ -210,3 +210,30 @@ export const ideasApi = {
   },
   signals: () => request<{ stories: Story[] }>("/api/signals"),
 }
+
+export type StoryRef = { id: number; title: string }
+
+export type DailyBrief = {
+  day: string
+  created_at: string
+  headline: string
+  themes: { title: string; what_happened: string; why_it_matters: string; stories: StoryRef[] }[]
+  watch: string[]
+}
+
+export type LearnData = {
+  concepts: {
+    name: string
+    count: number
+    stories: StoryRef[]
+    wiki: { title: string; extract: string; url: string } | null
+    video_url: string
+  }[]
+  trends: { days: string[]; signals: { signal: string; total: number; by_day: number[] }[] }
+  problems: { id: number; problem: string; stories: (StoryRef & { similarity: number; strong: boolean })[] }[]
+}
+
+export const learnApi = {
+  brief: () => request<{ brief: DailyBrief | null }>("/api/brief"),
+  learn: () => request<LearnData>("/api/learn"),
+}

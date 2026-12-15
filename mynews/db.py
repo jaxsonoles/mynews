@@ -243,6 +243,14 @@ MIGRATIONS = [
     """
     ALTER TABLE ideas ADD COLUMN obvious_checked INTEGER NOT NULL DEFAULT 0;
     """,
+    # 7 — the daily brief
+    """
+    CREATE TABLE briefs (
+        day        TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        data       TEXT NOT NULL
+    );
+    """,
 ]
 
 

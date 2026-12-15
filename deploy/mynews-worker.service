@@ -13,6 +13,8 @@ Wants=network-online.target
 Type=simple
 WorkingDirectory=%h/mynews
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# Optional private settings, e.g. CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`.
+EnvironmentFile=-%h/.config/mynews/env
 ExecStart=%h/.local/bin/uv run --no-sync python -m mynews worker
 Restart=on-failure
 SuccessExitStatus=143

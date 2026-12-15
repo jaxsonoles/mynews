@@ -55,6 +55,14 @@ def _load(conn: sqlite3.Connection, now: datetime):
         f"WHERE s.last_item_at >= ? AND s.merged_into IS NULL", (cutoff,)).fetchall())
 
 
+def visible(conn: sqlite3.Connection, now: datetime):
+    """Recent stories the reader has not hidden, with titles, as (rows, unit vectors)."""
+    cutoff = iso(now - timedelta(hours=tuning.RANK_WINDOW_HOURS))
+    return _with_vecs(conn.execute(
+        f"SELECT s.id, s.title, {_VEC_COLS} FROM stories s WHERE s.last_item_at >= ? "
+        f"AND s.merged_into IS NULL AND s.muted < 2 AND s.dismissed = 0", (cutoff,)).fetchall())
+
+
 # Mild, implicit interest: opening the original article, or reading in the app for a while.
 ENGAGED = (f"(kind = 'open' OR (kind = 'read' AND json_extract(meta, '$.seconds') >= "
            f"{tuning.READ_SECONDS_FOR_INTEREST}))")

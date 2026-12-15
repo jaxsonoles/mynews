@@ -54,7 +54,9 @@ WORKER_TICK_SECONDS = 30
 # caps are deliberately low; raise them only from the ledger in `llm_jobs`.
 LLM_FAST = "haiku"
 LLM_STRONG = "sonnet"
-LLM_DAILY_CAP = {LLM_FAST: 80, LLM_STRONG: 5}
+# Strong: the kinds' own caps add up to 7 (2 idea runs, up to 3 judgings, 1 brief, 1 profile
+# review), one more than this. This shared cap is the one that holds: the last job waits a day.
+LLM_DAILY_CAP = {LLM_FAST: 80, LLM_STRONG: 6}
 LLM_PAUSE_HOURS_LIMIT = 3.0   # after a usage-limit message
 LLM_PAUSE_HOURS_AUTH = 12.0   # after a login problem: needs a human
 
@@ -130,3 +132,20 @@ READER_FETCH_SECONDS = 15         # per outlet
 READER_TOTAL_SECONDS = 25         # for opening one story, across outlets
 READER_MAX_HTML_BYTES = 3_000_000 # a larger page is not parsed at all
 READER_MAX_TAGS = 60_000          # '<' characters; an article page has a few thousand
+
+# Daily brief and the Learn page.
+BRIEF_MIN_STORIES = 25            # triaged stories from the last day needed to write one
+BRIEF_STORIES = 40                # how many are given to the model
+BRIEF_THEMES = 6
+BRIEF_AFTER_HOUR_UTC = 10         # written once the overnight news is in: early morning in the
+                                  # Americas. A guess at the reader's day, not a measurement.
+LEARN_DAYS = 7                    # concepts and trends look this far back
+# A story matches an open problem only if it clears all three. Measured 2026-12-15 with the
+# granite embedder on 1,036 live stories and 12 written problems: six unrelated ones (sourdough,
+# hiking boots, ...) peaked at 0.766-0.780 against every story, and for six real ones the
+# on-topic stories began around 0.83. The z rule alone is not enough: the best of a thousand
+# stories always stands out, whatever the problem. One day of news; recheck with more.
+PROBLEM_MATCH_COS = 0.83
+PROBLEM_STRONG_COS = 0.86         # shown as a strong match
+PROBLEM_MATCH_Z = 1.5             # and well above that problem's average, so a broad problem stays short
+PROBLEM_MATCHES = 5

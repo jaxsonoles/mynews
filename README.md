@@ -12,9 +12,10 @@ iPhone, use Share → Add to Home Screen to install it as an app.
 
 | Tab | What it is |
 |---|---|
-| **Top** | About 20 stories chosen for you: how well a story fits your profile, how much it matters, and how fresh it is. A few slots are deliberately from outside your interests and say so. |
+| **Top** | A written brief of the day's few themes, each linked to the stories it rests on, then about 20 stories chosen for you: how well a story fits your profile, how much it matters, and how fresh it is. A few slots are deliberately from outside your interests and say so. |
 | **Recent** | Everything, newest first, updating live. Filter by AI, Labs, Analysis, Papers, Code, World or Signals. |
 | **Ideas** | Project ideas generated from the day's stories, each checked against what already exists. Keep, park or kill them; download a one-page brief to start from. |
+| **Learn** | The concepts that keep coming up this week with a plain explanation, which kinds of change are gathering day by day, and the news that touches each open problem in your profile. |
 | **Saved** | Stories you kept. |
 | **Search** | Every story collected. |
 | **Profile** | The lines of text that steer everything, how much of the day's model budget is used, and the health of each source. |
@@ -64,7 +65,7 @@ The app never says an idea is new. It shows every search it ran and what it foun
 
 All model work goes through the `claude` command on your own subscription, never an
 API key. Those calls share your personal Claude limits, so there is a hard daily
-cap (80 fast calls, 5 strong ones) and everything pauses by itself if Claude reports
+cap (80 fast calls, 6 strong ones) and everything pauses by itself if Claude reports
 a usage limit, then resumes. If the model is unavailable the app still collects,
 groups and ranks; it just stops summarising and generating until it is back.
 
@@ -103,6 +104,10 @@ Data lives in `data/` (not in git): the SQLite database and the embedding model.
 - Ranking weights are starting values, not yet tuned on your use.
 - Grouping was calibrated on one day of headlines labelled by a model, not by people.
 - Video links are YouTube searches, not hand-picked videos.
+- The daily brief is written once, mid-morning UTC, from the model's own summaries of
+  the stories. It links every theme to its stories; read those before relying on it.
+- "Your problems" matches by meaning with a cut-off measured on one day of news. Until
+  you add open problems to your profile, that section is empty.
 - The reader cannot open paywalled articles or Google News redirect links; it falls
   back to another outlet or the summary.
 - The trust list is an editable starting point, not a verdict on any outlet.

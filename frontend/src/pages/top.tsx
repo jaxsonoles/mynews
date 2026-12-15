@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 
+import { DailyBriefCard } from "@/components/daily-brief"
 import { Notice, StoryList, StoryListSkeleton } from "@/components/story-list"
 import { api } from "@/lib/api"
 
@@ -10,5 +11,10 @@ export function Top() {
   if (top.data.stories.length === 0) {
     return <Notice>Nothing ranked yet. Top fills in a minute or two after the first stories arrive.</Notice>
   }
-  return <StoryList stories={top.data.stories} surface="top" />
+  return (
+    <>
+      <DailyBriefCard />
+      <StoryList stories={top.data.stories} surface="top" />
+    </>
+  )
 }

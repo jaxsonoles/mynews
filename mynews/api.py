@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import brain, explain, ideas, merge, profile, ranker, reader, trust, tuning
+from . import brain, explain, ideas, learn, merge, profile, ranker, reader, trust, tuning
 from .config import Config, load
 from .db import connect, open_db
 from .fetch import Fetcher
@@ -413,6 +413,16 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             raise HTTPException(404, "no such idea")
         return PlainTextResponse(ideas.brief_markdown(conn, row), media_type="text/markdown; charset=utf-8",
                                  headers={"Content-Disposition": f'attachment; filename="idea-{idea_id}.md"'})
+
+    @app.get("/api/brief")
+    def brief(conn: sqlite3.Connection = Depends(db)) -> dict:
+        return {"brief": learn.latest_brief(conn)}
+
+    @app.get("/api/learn")
+    def learn_page(conn: sqlite3.Connection = Depends(db)) -> dict:
+        now = utcnow()
+        return {"concepts": learn.concepts(conn, now), "trends": learn.trends(conn, now),
+                "problems": learn.problem_matches(conn, now)}
 
     @app.get("/api/signals")
     def signals(conn: sqlite3.Connection = Depends(db)) -> dict:
