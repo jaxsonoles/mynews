@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from . import brain, explain, ideas, merge, novelty, profile, ranker, reader, triage, tuning
+from . import brain, explain, ideas, learn, merge, novelty, profile, ranker, reader, triage, tuning
 from .config import Config
 from .db import open_db
 from .embed import Embedder, FastEmbedder
@@ -155,7 +155,7 @@ def prune(conn: sqlite3.Connection, now: datetime) -> int:
 def handlers(embedder: Embedder) -> dict[str, brain.Handler]:
     return {"triage": triage.Triage(), "merge": merge.Judge(), "mute_check": triage.MuteCheck(),
             "baseline": ideas.Baseline(embedder), "ideate": ideas.Ideate(embedder),
-            "obvious_check": ideas.ObviousCheck(),
+            "obvious_check": ideas.ObviousCheck(), "brief": learn.Brief(),
             "judge_ideas": ideas.Judge(),
             "profile_review": profile.Review()}
 
@@ -215,7 +215,8 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
     for name, plan in (("triage", triage.plan), ("merges", merge.plan),
                        ("mute checks", triage.plan_mute_check), ("idea baseline", ideas.plan_baseline),
                        ("ideas", ideas.plan_generation), ("obvious check", ideas.plan_obvious_check),
-                       ("judging", ideas.plan_judging), ("profile review", profile.plan_review)):
+                       ("judging", ideas.plan_judging), ("brief", learn.plan_brief),
+                       ("profile review", profile.plan_review)):
         await step(f"plan {name}", lambda plan=plan: plan(conn, now))
     await step("prune", lambda: prune(conn, now))
     # The CLI call blocks for seconds (minutes for the idea judge); keep it off the event loop.

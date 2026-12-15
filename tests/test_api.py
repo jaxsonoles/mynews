@@ -26,7 +26,7 @@ class NoNetwork:
 
 
 _shared: dict = {}
-_TABLES = ("idea_baseline", "idea_stories", "ideas", "articles", "merge_candidates", "concepts", "profile_entries",
+_TABLES = ("briefs", "idea_baseline", "idea_stories", "ideas", "articles", "merge_candidates", "concepts", "profile_entries",
            "llm_jobs", "kv", "events", "saved", "items", "stories", "sources")
 
 
@@ -312,7 +312,7 @@ def test_status_reports_budget_pause_and_counts():
     client = make([(1, "ai")])
     body = client.get("/api/status").json()
     assert body["counts"]["stories"] == 1 and body["paused_until"] is None
-    assert body["model"] == {"haiku": {"used": 0, "cap": 80}, "sonnet": {"used": 0, "cap": 5}}
+    assert body["model"] == {"haiku": {"used": 0, "cap": 80}, "sonnet": {"used": 0, "cap": 6}}
 
 
 def test_top_is_empty_until_stories_are_ranked_and_then_serves_them():
@@ -451,3 +451,17 @@ def test_feedback_and_profile_edits_ask_for_a_prompt_re_rank():
     cleared()
     client.patch(f"/api/profile/{new}", json={"weight": 0.5})     # a weight change keeps the vector...
     assert flag() == 1                                             # ...so it must ask for the re-rank itself
+
+
+def test_brief_and_learn_endpoints_answer_even_when_empty():
+    client = make([(1, "ai")])
+    assert client.get("/api/brief").json() == {"brief": None}
+    body = client.get("/api/learn").json()
+    assert body["concepts"] == [] and body["problems"] == [] and len(body["trends"]["days"]) == 7
+    conn = open_db(client.tmp.name + "/t.db")
+    conn.execute("INSERT INTO briefs (day, created_at, data) VALUES ('2026-12-15', ?, ?)",
+                 (iso(NOW), '{"headline": "H", "themes": [{"title": "T", "what_happened": "W", '
+                            '"why_it_matters": "Y", "story_ids": [1, 99]}], "watch": ["x"]}'))
+    conn.commit()
+    brief = client.get("/api/brief").json()["brief"]
+    assert brief["headline"] == "H" and brief["themes"][0]["stories"] == [{"id": 1, "title": "Story 1 about tariffs"}]
