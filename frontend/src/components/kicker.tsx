@@ -9,7 +9,7 @@ export function Kicker({ parts, className }: { parts: ReactNode[]; className?: s
     <p className={cn("kicker text-sm text-kicker", className)}>
       {shown.map((part, i) => (
         <Fragment key={i}>
-          {i > 0 && <span aria-hidden> · </span>}
+          {i > 0 && " · "}
           {part}
         </Fragment>
       ))}

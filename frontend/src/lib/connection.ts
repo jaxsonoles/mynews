@@ -103,8 +103,9 @@ export class Connection {
     this.doubt = false
     this.set({ offline: false, lastContact: now })
     const due = wasOffline || (this.wantsReload && now - this.lastReload >= RELOAD_GAP_MS)
-    this.wantsReload = false
+    // Not due yet: keep the wish, so the next contact after the gap still reloads.
     if (!due) return
+    this.wantsReload = false
     this.lastReload = now
     const hadCopies = this.hasCopies
     this.hasCopies = false

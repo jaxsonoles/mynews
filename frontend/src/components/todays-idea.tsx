@@ -30,7 +30,8 @@ export function TodaysIdea() {
       <p className="mt-1.5 text-base leading-normal">{idea.pitch}</p>
       {CROWD[idea.crowdedness] && (
         <p className="mt-1.5 text-[0.95rem] italic">
-          {CROWD[idea.crowdedness].label}, after {idea.searches.run} index searches and a web search.
+          {CROWD[idea.crowdedness].label}. Based on {idea.searches.run} index searches and a web search,
+          which can miss things.
         </p>
       )}
     </aside>

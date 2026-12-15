@@ -73,7 +73,8 @@ test("a saved copy from a server that was only slow: one reload, then not again 
   await w.settle()
   assert.equal(w.reloads, 1)
   await w.advance(RELOAD_GAP_MS)
-  w.c.savedCopy(w.now - 60_000)
+  // The reload skipped above is still owed, and any sign of life pays it.
+  w.c.suspect()
   await w.settle()
   assert.equal(w.reloads, 2)
 })

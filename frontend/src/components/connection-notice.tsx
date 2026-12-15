@@ -48,7 +48,7 @@ export function ConnectionNotice() {
         <WifiOff />
         <AlertTitle>Can't reach your server</AlertTitle>
         <AlertDescription>
-          Turn on Tailscale on this device. This page reconnects by itself.
+          Check that Tailscale is on. If it is, the server may be restarting. This page reconnects by itself.
           {lastContact !== null && ` Until then you see saved copies, last updated ${timeAgo(new Date(lastContact).toISOString())}.`}
         </AlertDescription>
         <AlertAction>
