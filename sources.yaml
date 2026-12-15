@@ -1,0 +1,73 @@
+# Day-one source registry. `kind` selects the fetcher; `lane` feeds ranking.
+# `every` is the polling interval in minutes. Checked by spikes/check_sources.py.
+
+- {id: hn-top,          lane: ai,     kind: json, every: 5,    url: "https://hacker-news.firebaseio.com/v0/topstories.json"}
+- {id: hn-show,         lane: ideas,  kind: json, every: 15,   url: "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&hitsPerPage=50"}
+- {id: hn-ask,          lane: ideas,  kind: json, every: 15,   url: "https://hn.algolia.com/api/v1/search_by_date?tags=ask_hn&numericFilters=points>20"}
+- {id: lobsters,        lane: ai,     kind: json, every: 15,   url: "https://lobste.rs/hottest.json"}
+- {id: lobsters-ai,     lane: ai,     kind: feed, every: 30,   url: "https://lobste.rs/t/ai.rss"}
+- {id: techmeme,        lane: ai,     kind: feed, every: 15,   url: "https://www.techmeme.com/feed.xml"}
+- {id: arxiv-cs-ai,     lane: papers, kind: feed, every: 720,  url: "https://export.arxiv.org/api/query?search_query=cat:cs.AI&sortBy=submittedDate&sortOrder=descending&max_results=100"}
+- {id: arxiv-cs-lg,     lane: papers, kind: feed, every: 720,  url: "https://export.arxiv.org/api/query?search_query=cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=100"}
+- {id: arxiv-cs-cl,     lane: papers, kind: feed, every: 720,  url: "https://export.arxiv.org/api/query?search_query=cat:cs.CL&sortBy=submittedDate&sortOrder=descending&max_results=100"}
+- {id: hf-daily-papers, lane: papers, kind: json, every: 60,   url: "https://huggingface.co/api/daily_papers"}
+- {id: hf-trending,     lane: ai,     kind: json, every: 60,   url: "https://huggingface.co/api/models?sort=trendingScore&limit=50"}
+- {id: hf-blog,         lane: ai,     kind: feed, every: 60,   url: "https://huggingface.co/blog/feed.xml"}
+
+- {id: gh-trending,     lane: code,   kind: feed, every: 360,  url: "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml"}
+- {id: gh-changelog,    lane: code,   kind: feed, every: 60,   url: "https://github.blog/changelog/feed/"}
+- {id: gh-claude-code,  lane: code,   kind: feed, every: 60,   url: "https://github.com/anthropics/claude-code/releases.atom"}
+- {id: gh-ollama,       lane: code,   kind: feed, every: 60,   url: "https://github.com/ollama/ollama/releases.atom"}
+- {id: openrouter,      lane: ideas,  kind: json, every: 360,  url: "https://openrouter.ai/api/v1/models"}
+
+- {id: openai,          lane: labs,   kind: feed, every: 15,   url: "https://openai.com/news/rss.xml"}
+- {id: deepmind,        lane: labs,   kind: feed, every: 15,   url: "https://deepmind.google/blog/rss.xml"}
+- {id: google-ai,       lane: labs,   kind: feed, every: 15,   url: "https://blog.google/technology/ai/rss/"}
+- {id: google-research, lane: labs,   kind: feed, every: 30,   url: "https://research.google/blog/rss/"}
+- {id: mistral,         lane: labs,   kind: feed, every: 30,   url: "https://mistral.ai/rss.xml"}
+- {id: anthropic,       lane: labs,   kind: sitemap, every: 30, url: "https://www.anthropic.com/sitemap.xml"}
+- {id: claude-notes,    lane: labs,   kind: page, every: 60,   url: "https://platform.claude.com/docs/en/release-notes/overview.md"}
+- {id: msr,             lane: labs,   kind: feed, every: 60,   url: "https://www.microsoft.com/en-us/research/feed/"}
+- {id: apple-ml,        lane: labs,   kind: feed, every: 60,   url: "https://machinelearning.apple.com/rss.xml"}
+- {id: aws-ml,          lane: labs,   kind: feed, every: 60,   url: "https://aws.amazon.com/blogs/machine-learning/feed/"}
+
+- {id: simonw,          lane: analysis, kind: feed, every: 30, url: "https://simonwillison.net/atom/everything/"}
+- {id: import-ai,       lane: analysis, kind: feed, every: 60, url: "https://importai.substack.com/feed"}
+- {id: tldr-ai,         lane: analysis, kind: feed, every: 60, url: "https://tldr.tech/api/rss/ai"}
+- {id: latent-space,    lane: analysis, kind: feed, every: 60, url: "https://www.latent.space/feed"}
+- {id: interconnects,   lane: analysis, kind: feed, every: 60, url: "https://www.interconnects.ai/feed"}
+- {id: zvi,             lane: analysis, kind: feed, every: 60, url: "https://thezvi.substack.com/feed"}
+- {id: the-decoder,     lane: analysis, kind: feed, every: 30, url: "https://the-decoder.com/feed/"}
+- {id: techcrunch-ai,   lane: analysis, kind: feed, every: 15, url: "https://techcrunch.com/category/artificial-intelligence/feed/"}
+- {id: ars,             lane: analysis, kind: feed, every: 15, url: "https://feeds.arstechnica.com/arstechnica/index"}
+- {id: mit-tr,          lane: analysis, kind: feed, every: 30, url: "https://www.technologyreview.com/feed/"}
+- {id: 404media,        lane: analysis, kind: feed, every: 30, url: "https://www.404media.co/rss/"}
+
+- {id: bbc-world,       lane: world,  kind: feed, every: 10,   url: "https://feeds.bbci.co.uk/news/world/rss.xml"}
+- {id: bbc-business,    lane: world,  kind: feed, every: 15,   url: "https://feeds.bbci.co.uk/news/business/rss.xml"}
+- {id: guardian-world,  lane: world,  kind: feed, every: 10,   url: "https://www.theguardian.com/world/rss"}
+- {id: guardian-biz,    lane: world,  kind: feed, every: 15,   url: "https://www.theguardian.com/business/rss"}
+- {id: nyt-world,       lane: world,  kind: feed, every: 10,   url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"}
+- {id: nyt-business,    lane: world,  kind: feed, every: 15,   url: "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml"}
+- {id: npr-world,       lane: world,  kind: feed, every: 15,   url: "https://feeds.npr.org/1004/rss.xml"}
+- {id: npr-economy,     lane: world,  kind: feed, every: 15,   url: "https://feeds.npr.org/1017/rss.xml"}
+- {id: aljazeera,       lane: world,  kind: feed, every: 10,   url: "https://www.aljazeera.com/xml/rss/all.xml"}
+- {id: dw,              lane: world,  kind: feed, every: 15,   url: "https://rss.dw.com/rdf/rss-en-all"}
+- {id: reuters-gn,      lane: world,  kind: feed, every: 30,   url: "https://news.google.com/rss/search?q=site:reuters.com%20when:1d&hl=en-US&gl=US&ceid=US:en"}
+- {id: ap-gn,           lane: world,  kind: feed, every: 30,   url: "https://news.google.com/rss/search?q=site:apnews.com%20when:1d&hl=en-US&gl=US&ceid=US:en"}
+- {id: gn-world,        lane: world,  kind: feed, every: 30,   url: "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en"}
+- {id: gn-business,     lane: world,  kind: feed, every: 30,   url: "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-US&gl=US&ceid=US:en"}
+- {id: kagi-world,      lane: world,  kind: json, every: 720,  url: "https://news.kagi.com/world.json"}
+
+- {id: producthunt,     lane: ideas,  kind: feed, every: 60,   url: "https://www.producthunt.com/feed"}
+- {id: yc-companies,    lane: ideas,  kind: json, every: 1440, url: "https://yc-oss.github.io/api/companies/all.json"}
+- {id: fed-register-ai, lane: ideas,  kind: json, every: 60,   url: "https://www.federalregister.gov/api/v1/documents.json?per_page=20&order=newest&conditions[term]=artificial+intelligence"}
+- {id: eu-press,        lane: ideas,  kind: feed, every: 60,   url: "https://ec.europa.eu/commission/presscorner/api/rss?language=en"}
+- {id: devpost,         lane: ideas,  kind: json, every: 1440, url: "https://devpost.com/api/hackathons?status[]=upcoming&order_by=recently-added"}
+- {id: sec-form-d,      lane: ideas,  kind: feed, every: 60,   url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=D&output=atom"}
+- {id: crunchbase-news, lane: ideas,  kind: feed, every: 60,   url: "https://news.crunchbase.com/feed/"}
+- {id: tc-venture,      lane: ideas,  kind: feed, every: 60,   url: "https://techcrunch.com/category/venture/feed/"}
+- {id: google-trends,   lane: ideas,  kind: feed, every: 60,   url: "https://trends.google.com/trending/rss?geo=US"}
+- {id: apple-top-free,  lane: ideas,  kind: json, every: 1440, url: "https://rss.marketingtools.apple.com/api/v2/us/apps/top-free/25/apps.json"}
+- {id: aws-whats-new,   lane: ideas,  kind: feed, every: 60,   url: "https://aws.amazon.com/about-aws/whats-new/recent/feed/"}
+- {id: gcp-notes,       lane: ideas,  kind: feed, every: 60,   url: "https://cloud.google.com/feeds/gcp-release-notes.xml"}
