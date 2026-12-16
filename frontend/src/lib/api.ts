@@ -136,6 +136,7 @@ export const api = {
     request<{ id: number }>("/api/profile", json("POST", { kind, text })),
   patchProfile: (id: number, patch: { text?: string; weight?: number; status?: string }) =>
     request<{ ok: boolean }>(`/api/profile/${id}`, json("PATCH", patch)),
+  story: (id: number) => request<Story>(`/api/stories/${id}`),
   read: (id: number, item: number | null) =>
     request<Reading>(`/api/stories/${id}/read${query({ item })}`),
   event: (

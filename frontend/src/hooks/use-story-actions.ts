@@ -1,4 +1,4 @@
-import { type InfiniteData, type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query"
+import { type InfiniteData, type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { api, type RecentPage, type Story } from "@/lib/api"
 
@@ -6,6 +6,23 @@ type Cached = InfiniteData<RecentPage> | { stories: Story[] } | undefined
 type Change = (stories: Story[]) => Story[]
 
 const KEY = ["stories"]
+
+/**
+ * One story on its own. It starts from a list already on the phone, so its links are
+ * there at once and still there when the server cannot be reached.
+ */
+export function useStory(id: number) {
+  const client = useQueryClient()
+  return useQuery({
+    queryKey: ["story", id],
+    queryFn: () => api.story(id),
+    initialData: () =>
+      client
+        .getQueriesData<Cached>({ queryKey: KEY })
+        .flatMap(([, data]) => (!data ? [] : "pages" in data ? data.pages.flatMap((p) => p.stories) : data.stories))
+        .find((s) => s.id === id),
+  })
+}
 
 let pending: ReturnType<typeof setTimeout> | undefined
 /**
