@@ -313,7 +313,7 @@ def test_status_reports_budget_pause_and_counts():
     client = make([(1, "ai")])
     body = client.get("/api/status").json()
     assert body["counts"]["stories"] == 1 and body["paused_until"] is None
-    assert body["model"] == {"haiku": {"used": 0, "cap": 80}, "sonnet": {"used": 0, "cap": 6}}
+    assert body["model"] == {"haiku": {"used": 0, "cap": 80}, "opus": {"used": 0, "cap": 6}}
 
 
 def test_top_is_empty_until_stories_are_ranked_and_then_serves_them():

@@ -65,6 +65,7 @@ def test_output_that_is_not_an_object_is_a_brain_error(text):
 @pytest.mark.parametrize("text,hours", [
     ("You've hit your session limit · resets 3pm", tuning.LLM_PAUSE_HOURS_LIMIT),
     ("You've hit your weekly limit", tuning.LLM_PAUSE_HOURS_LIMIT),
+    ("You've hit your 5-hour limit · resets 12:10am (UTC)", tuning.LLM_PAUSE_HOURS_LIMIT),  # seen live
     ("API Error: Repeated 529 Overloaded errors", tuning.LLM_PAUSE_HOURS_LIMIT),
     ("Login expired · Please run /login", tuning.LLM_PAUSE_HOURS_AUTH),
     ("Not logged in · Please run /login", tuning.LLM_PAUSE_HOURS_AUTH),
@@ -74,6 +75,7 @@ def test_limit_and_login_messages_pause_even_when_the_cli_reports_success(text, 
     with pytest.raises(BrainPaused) as e:
         brain.interpret(0, envelope(is_error=True, result=text), "")
     assert e.value.hours == hours
+    assert e.value.auth == (hours == tuning.LLM_PAUSE_HOURS_AUTH)
     with pytest.raises(BrainPaused):
         brain.interpret(1, text, "")
 
@@ -157,13 +159,13 @@ def drain(conn, handlers, caller=ok_caller, now=NOW, limit=500):
     raise AssertionError("queue did not drain")
 
 
-@given(st.lists(st.tuples(st.sampled_from(["haiku", "sonnet"]), st.integers(0, 9)), max_size=120))
+@given(st.lists(st.tuples(st.sampled_from([tuning.LLM_FAST, tuning.LLM_STRONG]), st.integers(0, 9)), max_size=120))
 def test_the_daily_cap_is_never_exceeded_and_nothing_is_lost(jobs):
     conn, h = memory_db(), Echo()
     for n, (model, priority) in enumerate(jobs):
         brain.enqueue(conn, "echo", {"n": n}, model, priority, NOW)
     statuses = drain(conn, {"echo": h})
-    for model in ("haiku", "sonnet"):
+    for model in (tuning.LLM_FAST, tuning.LLM_STRONG):
         wanted = sum(1 for m, _ in jobs if m == model)
         ran = brain.used_today(conn, model, NOW)
         assert ran == min(wanted, brain.daily_cap(model))
@@ -185,9 +187,9 @@ def test_jobs_run_in_priority_then_arrival_order(priorities):
 
 def test_the_cap_resets_on_the_next_utc_day():
     conn, h = memory_db(), Echo()
-    for n in range(brain.daily_cap("sonnet") + 2):
-        brain.enqueue(conn, "echo", {"n": n}, "sonnet", 1, NOW)
-    assert len(drain(conn, {"echo": h})) == brain.daily_cap("sonnet")
+    for n in range(brain.daily_cap(tuning.LLM_STRONG) + 2):
+        brain.enqueue(conn, "echo", {"n": n}, tuning.LLM_STRONG, 1, NOW)
+    assert len(drain(conn, {"echo": h})) == brain.daily_cap(tuning.LLM_STRONG)
     assert len(drain(conn, {"echo": h}, now=NOW + timedelta(days=1))) == 2
 
 
@@ -263,10 +265,13 @@ def test_the_prompt_travels_on_stdin_and_tools_are_off_unless_asked(monkeypatch)
     assert seen["input"] == "the prompt" and "the prompt" not in args
     assert args[args.index("--tools") + 1] == "" and "--allowedTools" not in args and "--bare" not in args
     assert args[:2] == ["claude", "-p"] and "--no-session-persistence" in args
-    brain.call("p", "sys", {}, "sonnet", "WebSearch", 9)
+    assert "--fallback-model" not in args
+    brain.call("p", "sys", {}, tuning.LLM_STRONG, "WebSearch", 9)
     args = seen["args"]
     assert args[args.index("--tools") + 1] == args[args.index("--allowedTools") + 1] == "WebSearch"
     assert args[args.index("--max-turns") + 1] == "9" and args[args.index("--permission-mode") + 1] == "dontAsk"
+    assert args[args.index("--model") + 1] == tuning.LLM_STRONG
+    assert args[args.index("--fallback-model") + 1] == tuning.LLM_FALLBACK[tuning.LLM_STRONG]
 
 
 @pytest.mark.parametrize("error,pauses", [(FileNotFoundError("claude"), True), (PermissionError("x"), True),
@@ -426,3 +431,106 @@ def test_prose_prefers_whole_sentences_and_keeps_most_of_the_text():
 @given(st.one_of(st.none(), st.integers(), st.text(), st.lists(st.text())), st.integers(0, 50))
 def test_prose_survives_anything(value, limit):
     assert len(brain.as_prose(value, limit)) <= limit
+
+
+# --- the strong tier's fallback ----------------------------------------------
+
+STRONG, FALLBACK = tuning.LLM_STRONG, tuning.LLM_FALLBACK[tuning.LLM_STRONG]
+
+
+def test_the_strong_tier_falls_back_and_the_fast_tier_does_not():
+    assert STRONG != FALLBACK and FALLBACK not in tuning.LLM_FALLBACK
+    assert tuning.LLM_FAST not in tuning.LLM_FALLBACK
+
+
+def test_the_model_that_wrote_the_answer_is_recorded():
+    usage = {"claude-haiku-5-5": {"outputTokens": 16}, "claude-opus-5-5": {"outputTokens": 53}}
+    assert brain.interpret(0, envelope(structured_output={}, modelUsage=usage), "").served_by == "claude-opus-5-5"
+    for junk in (None, [], "opus", {"x": None}, {"x": {"outputTokens": "9"}}):
+        assert brain.interpret(0, envelope(structured_output={}, modelUsage=junk), "").served_by in ("", "x")
+
+
+@given(json_values)
+def test_any_model_usage_gives_a_short_string(value):
+    res = brain.interpret(0, envelope(structured_output={}, modelUsage=value), "")
+    assert isinstance(res.served_by, str) and len(res.served_by) <= 80
+
+
+def scripted(outcomes, asked):
+    """A caller that answers each call with the next outcome and records the model asked for."""
+    def caller(prompt, system, schema, model):
+        asked.append(model)
+        kind = outcomes.pop(0) if outcomes else "ok"
+        if kind == "limit":
+            raise BrainPaused("usage limit: you've hit your limit", 3.0)
+        if kind == "auth":
+            raise BrainPaused("login problem", 12.0, auth=True)
+        if kind == "fail":
+            raise BrainError("garbage")
+        return ok_caller(prompt, system, schema, model)
+    return caller
+
+
+def test_a_limited_strong_model_hands_the_job_to_its_fallback_in_the_same_pass():
+    conn, h, asked = memory_db(), Echo(), []
+    brain.enqueue(conn, "echo", {"n": 0}, STRONG, 1, NOW)
+    brain.enqueue(conn, "echo", {"n": 1}, STRONG, 1, NOW)
+    caller = scripted(["limit"], asked)
+    assert brain.run_next(conn, {"echo": h}, NOW, caller) == "done"
+    assert asked == [STRONG, FALLBACK] and brain.paused_until(conn, NOW) is None
+    assert brain.used_today(conn, STRONG, NOW) == 1          # one call, on the queued model's budget
+    assert conn.execute("SELECT served_by FROM llm_jobs WHERE id = 1").fetchone()[0] == FALLBACK
+    # While the strong model is limited, its jobs go straight to the fallback...
+    assert brain.run_next(conn, {"echo": h}, NOW + timedelta(hours=1), caller) == "done"
+    assert asked == [STRONG, FALLBACK, FALLBACK]
+    # ...and once the limit has passed, it is asked again.
+    brain.enqueue(conn, "echo", {"n": 2}, STRONG, 1, NOW)
+    assert brain.run_next(conn, {"echo": h}, NOW + timedelta(hours=3), caller) == "done"
+    assert asked[-1] == STRONG and h.applied == [0, 1, 2]
+
+
+def test_a_login_problem_pauses_without_trying_the_fallback():
+    conn, h, asked = memory_db(), Echo(), []
+    brain.enqueue(conn, "echo", {"n": 0}, STRONG, 1, NOW)
+    assert brain.run_next(conn, {"echo": h}, NOW, scripted(["auth"], asked)) == "paused"
+    assert asked == [STRONG] and brain.used_today(conn, STRONG, NOW) == 0
+    assert brain.limited_until(conn, STRONG, NOW) is None
+
+
+def test_when_the_fallback_is_limited_too_everything_pauses_and_nothing_is_counted():
+    conn, h, asked = memory_db(), Echo(), []
+    brain.enqueue(conn, "echo", {"n": 0}, STRONG, 1, NOW)
+    assert brain.run_next(conn, {"echo": h}, NOW, scripted(["limit", "limit"], asked)) == "paused"
+    assert asked == [STRONG, FALLBACK] and brain.paused_until(conn, NOW) is not None
+    assert tuple(conn.execute("SELECT status, called FROM llm_jobs").fetchone()) == ("queued", 0)
+
+
+@given(st.lists(st.sampled_from(["ok", "limit", "auth", "fail"]), max_size=40),
+       st.lists(st.sampled_from([tuning.LLM_FAST, STRONG]), min_size=1, max_size=12))
+def test_whatever_the_models_answer_a_job_tries_at_most_its_fallback_and_is_counted_once(outcomes, models):
+    conn, h, asked = memory_db(), Echo(), []
+    for n, model in enumerate(models):
+        brain.enqueue(conn, "echo", {"n": n}, model, 1, NOW)
+    caller = scripted(list(outcomes), asked)
+    for minute in range(60):
+        now = NOW + timedelta(minutes=minute)
+        job = next((r for r in conn.execute("SELECT id, model FROM llm_jobs WHERE status = 'queued' "
+                                            "ORDER BY priority, id") if brain.budget_left(conn, r["model"], now)),
+                   None)
+        before = len(asked)
+        status = brain.run_next(conn, {"echo": h}, now, caller)
+        if status is None:
+            continue
+        tried = asked[before:]
+        allowed = [job["model"], tuning.LLM_FALLBACK.get(job["model"])]
+        assert 1 <= len(tried) <= 2 and tried in (allowed[:1], allowed[1:2], allowed)
+        row = conn.execute("SELECT status, called, served_by FROM llm_jobs WHERE id = ?", (job["id"],)).fetchone()
+        if status == "paused":
+            assert tuple(row) == ("queued", 0, "")
+            conn.execute("DELETE FROM kv WHERE key = 'llm_paused_until'")
+        else:
+            assert row["called"] == 1 and row["status"] == status
+            assert row["served_by"] == (tried[-1] if status == "done" else "")
+    for model in (tuning.LLM_FAST, STRONG):
+        assert brain.used_today(conn, model, NOW + timedelta(hours=1)) <= brain.daily_cap(model)
+    assert FALLBACK not in {r[0] for r in conn.execute("SELECT model FROM llm_jobs")}
