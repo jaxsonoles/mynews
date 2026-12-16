@@ -163,3 +163,20 @@ PROBLEM_MATCH_COS = 0.83
 PROBLEM_STRONG_COS = 0.86         # shown as a strong match
 PROBLEM_MATCH_Z = 1.5             # and well above that problem's average, so a broad problem stays short
 PROBLEM_MATCHES = 5
+
+# Notifications. Starting values, not yet measured on use, except where noted.
+NOTIFY_PLAN_MINUTES = 5           # how often the worker looks for something worth telling
+NOTIFY_DAILY_CAP = 6              # pushes in any 24 hours; a digest of several counts as one
+NOTIFY_MIN_GAP_MINUTES = 20       # between two pushes; whatever arrives meanwhile goes out together
+NOTIFY_EXPIRE_HOURS = 12          # not sent by then (cap, quiet hours), it is no longer news
+NOTIFY_QUIET = (22, 7)            # default quiet hours, local to the phone; nothing goes out
+NOTIFY_FRESH_HOURS = 6            # a story counts only if first seen (a big one: still covered) this recently
+# A big story is worth a notification only when this many outlets cover its thread. Set
+# 2026-12-16 from five days of live threads: 23 stories reached 10 outlets, mostly the same
+# few events; at 12 it is about one or two threads a day.
+NOTIFY_BIG_MIN_OUTLETS = 12
+NOTIFY_DIGEST_LINES = 4
+NOTIFY_TTL_HOURS = 12             # the push service holds a message this long for a phone that is off
+NOTIFY_SOURCE_DOWN_HOURS = 24     # a source failing this long is reported once
+NOTIFY_DEVICE_MAX_FAILS = 5       # refusals in a row (not timeouts) before a device is forgotten
+PUSH_DEADLINE_SECONDS = 15        # one request to a push service, whole

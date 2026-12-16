@@ -127,6 +127,20 @@ class Fetcher:
             return FetchResult("ok", b"".join(chunks), r.headers.get("etag"),
                                r.headers.get("last-modified"))
 
+    async def push(self, url: str, body: bytes, headers: dict) -> tuple[int | None, str]:
+        """One POST to a push service (mynews/notify.py checks the address first). Returns
+        the status, or None when there was no answer, and a short description."""
+        async def send() -> tuple[int, str]:
+            r = await self._client.post(url, content=body, headers=headers, follow_redirects=False)
+            # A push service explains a refusal in a short body; never read a long one.
+            return r.status_code, r.text[:200] if r.status_code >= 300 else ""
+        try:
+            return await asyncio.wait_for(send(), tuning.PUSH_DEADLINE_SECONDS)
+        except TimeoutError:
+            return None, "timed out"
+        except httpx.HTTPError as e:
+            return None, f"{type(e).__name__}: {e}"[:120]
+
     async def page_title(self, url: str) -> str:
         """Best-effort title of a page, for sources that only list URLs."""
         res = await self.get(url, public_only=True)

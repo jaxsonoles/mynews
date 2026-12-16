@@ -71,7 +71,8 @@ def add_source(conn, sid="src", lane="world", cluster="embed") -> Source:
 def _fresh_module_state():
     """The ranker caches its fitted model and the worker remembers when it last ranked.
     Neither may leak from one test into the next."""
-    from mynews import ranker, worker
+    from mynews import notify, ranker, worker
     ranker._cache.clear()
     worker._ranked.update(at=None, newest_item=-1)
+    notify._planned.update(at=None)
     yield

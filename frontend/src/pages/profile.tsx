@@ -13,6 +13,7 @@ import { Slider } from "@/components/ui/slider"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { api, type ProfileEntry } from "@/lib/api"
 import { timeAgo } from "@/lib/format"
+import { Notifications } from "@/pages/notifications"
 import { Sources } from "@/pages/sources"
 
 const SECTIONS: { kind: string; title: string; hint: string; weighted?: boolean }[] = [
@@ -42,6 +43,7 @@ export function Profile() {
         <TabsTrigger className="flex-none" value="profile">Profile</TabsTrigger>
         <TabsTrigger className="flex-none" value="usage">Usage</TabsTrigger>
         <TabsTrigger className="flex-none" value="sources">Sources</TabsTrigger>
+        <TabsTrigger className="flex-none" value="alerts">Alerts</TabsTrigger>
       </TabsList>
       <TabsContent value="profile">
         <Lines />
@@ -51,6 +53,9 @@ export function Profile() {
       </TabsContent>
       <TabsContent value="sources">
         <Sources />
+      </TabsContent>
+      <TabsContent value="alerts">
+        <Notifications />
       </TabsContent>
     </Tabs>
   )

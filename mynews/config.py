@@ -16,6 +16,8 @@ class Config:
     host: str
     port: int
     user_agent: str
+    push_key: Path
+    push_contact: str
 
 
 def load() -> Config:
@@ -29,4 +31,8 @@ def load() -> Config:
         host=os.environ.get("MYNEWS_HOST", "127.0.0.1"),
         port=int(os.environ.get("MYNEWS_PORT", "8940")),
         user_agent=os.environ.get("MYNEWS_USER_AGENT", "MyNews/0.1 (personal feed reader)"),
+        # The push key pair is made on first use. The contact goes to the push services in
+        # each request, so a service can reach whoever runs this; set your own.
+        push_key=Path(os.environ.get("MYNEWS_PUSH_KEY", data / "vapid.pem")),
+        push_contact=os.environ.get("MYNEWS_PUSH_CONTACT", "mailto:mynews@example.com"),
     )

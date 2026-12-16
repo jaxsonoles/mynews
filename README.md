@@ -22,7 +22,7 @@ articles you had opened. Turning on *VPN On Demand* in the Tailscale app avoids 
 | **Learn** | The concepts that keep coming up this week with a plain explanation, which kinds of change are gathering day by day, and the news that touches each open problem in your profile. |
 | **Saved** | Stories you kept. |
 | **Search** | Every story collected. |
-| **Profile** | The lines of text that steer everything, the appearance (Paper, Night or match the device), how much of the day's model budget is used, and the health of each source. |
+| **Profile** | The lines of text that steer everything, the appearance (Paper, Night or match the device), how much of the day's model budget is used, the health of each source, and notifications (**Alerts**). |
 
 Tap a headline to **read the story inside the app**, in the same layout whoever
 published it: a short summary and why it matters, then the article text from the
@@ -32,6 +32,13 @@ Paywalled pages show only what is freely available.
 On a story: **More** and **Less** teach the ranking, **Hide** removes it, **Videos** searches YouTube for
 the headline, and **Details** shows who else reported it, plain explanations of the
 concepts involved, and why you are seeing it.
+
+**Notifications** come to the phone even when Tailscale is off: Profile → Alerts → Turn on
+(on an iPhone, from the app installed on the Home Screen). They cover a big story a
+dozen outlets are covering, a new story that closely matches one of your open problems,
+today's idea, the daily brief, and MyNews itself needing you (the `claude` CLI logged
+out, a source down for a day). At most six a day, held overnight, and whatever arrives
+close together comes as one. Opening one needs the tailnet like the rest of the app.
 
 ## How it works
 
@@ -91,7 +98,11 @@ First-time setup on a new machine: `uv sync`, `(cd frontend && npm ci && npm run
 build)`, copy `deploy/*.service` to `~/.config/systemd/user/`, enable them, then
 `tailscale serve --bg --https=8444 http://127.0.0.1:8940`.
 
-Data lives in `data/` (not in git): the SQLite database and the embedding model.
+Data lives in `data/` (not in git): the SQLite database, the embedding model, and
+`vapid.pem`, the key the push services know this server by. Keep that file: a new key
+means every device has to turn notifications on again. Each push request names a contact
+for the push service; set yours as `MYNEWS_PUSH_CONTACT=mailto:you@example.com` in
+`~/.config/mynews/env` (the default is a placeholder).
 
 ## Where things are
 
@@ -118,5 +129,7 @@ Data lives in `data/` (not in git): the SQLite database and the embedding model.
 - An idea of your own waits for the next review run. There are at most three a day, so
   on a busy day the verdict comes the next day. Its keywords are sent to Hacker News
   and GitHub search, and the reviewer searches the web.
+- Notification limits and the twelve-outlet bar for a big story are starting values.
+  A digest names at most four things; the rest are under Profile → Alerts.
 - Idea scores are a first filter. The first step on any idea is the cheapest
   real-world test it suggests.
