@@ -62,18 +62,18 @@ export function App() {
       <Tabs
         value={view}
         onValueChange={(v) => (window.location.hash = v)}
-        className={cn("mx-auto flex min-h-svh max-w-2xl flex-col gap-0 px-4", reading !== null && "hidden")}
+        className={cn("mx-auto flex min-h-svh max-w-2xl flex-col gap-0 px-4 lg:max-w-none lg:px-10", reading !== null && "hidden")}
       >
-        <header className="flex items-baseline justify-between gap-4 border-b-3 border-double border-foreground pt-5 pb-1.5">
-          <h1 className="text-[1.75rem] leading-none font-bold tracking-tight">MyNews</h1>
-          <time className="kicker text-sm" dateTime={new Date().toLocaleDateString("en-CA")}>
+        <header className="flex items-baseline justify-between gap-4 border-b-3 border-double border-foreground pt-5 pb-1.5 lg:pt-7 lg:pb-3">
+          <h1 className="text-[1.75rem] leading-none font-bold tracking-tight lg:text-[3.25rem]">MyNews</h1>
+          <time className="kicker text-sm lg:text-lg" dateTime={new Date().toLocaleDateString("en-CA")}>
             {TODAY.format(new Date())}
           </time>
         </header>
         <div className="sticky top-0 z-20 -mx-4 overflow-x-auto bg-background px-4">
-          <TabsList variant="line" className="w-full min-w-fit justify-between gap-1.5 border-b border-foreground group-data-horizontal/tabs:h-11 sm:justify-start sm:gap-5">
+          <TabsList variant="line" className="w-full min-w-fit justify-between gap-1.5 border-b border-foreground group-data-horizontal/tabs:h-11 sm:justify-start sm:gap-5 lg:gap-8">
             {VIEWS.map(({ id, label }) => (
-              <TabsTrigger key={id} value={id} className="flex-none text-sm tracking-wide sm:text-base">
+              <TabsTrigger key={id} value={id} className="flex-none text-sm tracking-wide sm:text-base lg:text-lg">
                 {label}
               </TabsTrigger>
             ))}

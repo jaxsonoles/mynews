@@ -9,9 +9,9 @@ import { api, type Story } from "@/lib/api"
 import { laneLabel, percent, SIGNAL_LABEL, SLOT_LABEL, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-type Props = { story: Story; surface: string; position: number }
+type Props = { story: Story; surface: string; position: number; lead?: boolean }
 
-export function StoryCard({ story, surface, position }: Props) {
+export function StoryCard({ story, surface, position, lead: isLead = false }: Props) {
   const setSaved = useSetSaved()
   const vote = useVote()
   const dismiss = useDismiss()
@@ -34,13 +34,20 @@ export function StoryCard({ story, surface, position }: Props) {
           ...story.signals.map((s) => SIGNAL_LABEL[s] ?? s),
         ]}
       />
-      <h2 className="text-[1.35rem] leading-[1.2] font-bold text-balance">
+      <h2
+        className={cn(
+          "text-[1.35rem] leading-[1.2] font-bold text-balance",
+          isLead && "lg:text-[2.5rem] lg:leading-[1.08] lg:tracking-tight"
+        )}
+      >
         <a href={`#read/${story.id}`} className="underline-offset-4 hover:underline">
           {story.title}
         </a>
       </h2>
       {story.summary && (
-        <p className={cn("text-base leading-normal", !story.summarised && "line-clamp-3")}>
+        <p
+          className={cn("text-base leading-normal", !story.summarised && "line-clamp-3", isLead && "lg:text-lg")}
+        >
           {story.summary}
         </p>
       )}

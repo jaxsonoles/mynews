@@ -43,7 +43,7 @@ export function ConnectionNotice() {
     setTrying(false)
   }
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-4">
+    <div className="mx-auto max-w-2xl px-4 pt-4 lg:max-w-none lg:px-10">
       <Alert>
         <WifiOff />
         <AlertTitle>Can't reach your server</AlertTitle>

@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query"
-import { Fragment } from "react"
 
 import { IdeaCard } from "@/components/idea-card"
 import { OwnIdeaForm } from "@/components/own-idea-form"
@@ -12,15 +11,19 @@ import { timeAgo } from "@/lib/format"
 function Group({ title, hint, ideas }: { title: string; hint?: string; ideas: Idea[] }) {
   if (ideas.length === 0) return null
   return (
-    <section className="pt-4">
-      <h2 className="text-xl leading-tight font-bold">{title}</h2>
-      {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
-      {ideas.map((idea, i) => (
-        <Fragment key={idea.id}>
-          {i > 0 && <Separator />}
-          <IdeaCard idea={idea} />
-        </Fragment>
-      ))}
+    <section className="pt-4 xl:mt-4 xl:grid xl:grid-cols-[14rem_minmax(0,1fr)] xl:gap-10 xl:border-t xl:border-foreground">
+      <div>
+        <h2 className="text-xl leading-tight font-bold">{title}</h2>
+        {hint && <p className="text-sm text-muted-foreground xl:mt-1">{hint}</p>}
+      </div>
+      <div className="broadsheet max-xl:lg:mt-3 lg:grid-cols-[repeat(auto-fit,minmax(26rem,1fr))] xl:-mt-3.5">
+        {ideas.map((idea, i) => (
+          <div key={idea.id}>
+            {i > 0 && <Separator className="lg:hidden" />}
+            <IdeaCard idea={idea} />
+          </div>
+        ))}
+      </div>
     </section>
   )
 }

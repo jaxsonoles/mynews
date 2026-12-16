@@ -65,7 +65,7 @@ export function IdeaCard({ idea }: { idea: Idea }) {
   const closed = idea.status === "killed" || idea.status === "started"
 
   return (
-    <article className="flex flex-col gap-1.5 pt-3.5 pb-1.5">
+    <article className="flex flex-col gap-1.5 pt-3.5 pb-1.5 lg:max-w-[46rem]">
       <Kicker
         parts={[
           crowd ? crowd.label : idea.searched ? "Searched, waiting for the reviewer" : "Not yet checked",
