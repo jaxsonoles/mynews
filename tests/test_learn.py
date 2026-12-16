@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from mynews import brain, learn, profile, rank, tuning
 from mynews.cluster import pack
 from mynews.timeutil import iso
+from mynews.triage import concept_key
 
 from .conftest import NOW, FakeEmbedder, add_source, memory_db
 
@@ -158,8 +159,13 @@ def test_the_newest_brief_is_the_one_shown_and_a_missing_headline_falls_back_to_
     assert write(conn, {"headline": 7, "themes": [theme()]})["headline"] == "Ports reopen"
 
 
+def week(conn):
+    got = learn.concepts(conn, NOW)
+    return got["learn"] + got["familiar"]
+
+
 def test_a_concept_counts_once_per_story_and_carries_its_explanation():
-    out = learn.concepts(world(), NOW)
+    out = week(world())
     by = {c["name"].lower(): c for c in out}
     # 15 stories name the tariff twice, in two spellings; 15 others name flow matching
     assert by["tariff"]["count"] == 15 and by["flow matching"]["count"] == 15
@@ -203,10 +209,10 @@ def test_old_and_hidden_stories_drop_out_of_the_learn_page():
     conn.execute("UPDATE stories SET dismissed = 1 WHERE id % 3 = 1")
     shown = 10                                                        # ids 2, 5, ..., 29
     assert sum(s["total"] for s in learn.trends(conn, NOW)["signals"]) == shown
-    assert sum(c["count"] for c in learn.concepts(conn, NOW)) == shown
+    assert sum(c["count"] for c in week(conn)) == shown
     old = iso(NOW - timedelta(days=tuning.LEARN_DAYS + 1))
     conn.execute("UPDATE stories SET last_item_at = ?, first_seen_at = ?", (old, old))
-    assert learn.concepts(conn, NOW) == [] and sum(s["total"] for s in learn.trends(conn, NOW)["signals"]) == 0
+    assert week(conn) == [] and sum(s["total"] for s in learn.trends(conn, NOW)["signals"]) == 0
 
 
 def toward(axis: int, cos: float, rng) -> np.ndarray:
@@ -258,3 +264,204 @@ def test_a_broad_problem_stays_short_and_hidden_stories_never_match():
     assert [s["id"] for s in learn.problem_matches(conn, NOW)[0]["stories"]] == [3, 2, 1]
     conn, _ = problem_world({i: 0.9 for i in range(1, 31)})                    # every story equally close
     assert learn.problem_matches(conn, NOW)[0]["stories"] == []                # none stands out: say nothing
+
+
+# --- the concepts to learn, the learned shelf, and the rating ----------------------------
+
+def concept_world(spec):
+    """One story per (name, level, learned) in `spec`, story i naming concept i (i + 1 times
+    for the first, so counts differ), each concept registered with its level and wiki."""
+    conn = memory_db()
+    add_source(conn)
+    sid = 0
+    for i, (name, level, done) in enumerate(spec):
+        for _ in range(1 + (i % 3)):
+            sid += 1
+            ts = iso(NOW - timedelta(hours=sid))
+            conn.execute(
+                "INSERT INTO stories (id, title, lane, sort_ts, first_seen_at, last_item_at, n_items, n_domains, "
+                "triaged_at, significance, concepts) VALUES (?, ?, 'ai', ?, ?, ?, 1, 1, ?, 3, ?)",
+                (sid, f"Story {sid}", ts, ts, ts, ts, json.dumps([name])))
+        conn.execute("INSERT INTO concepts (key, name, level, wiki_title, wiki_extract, wiki_url, checked_at, "
+                     "learned_at) VALUES (?, ?, ?, ?, 'About it.', ?, ?, ?)",
+                     (name.lower(), name, level, name, f"https://en.wikipedia.org/wiki/{i}", iso(NOW),
+                      iso(NOW) if done else None))
+    conn.commit()
+    return conn
+
+
+@given(st.lists(st.tuples(st.sampled_from([None, 1, 2, 3]), st.integers(1, 50), st.text("abc", min_size=1, max_size=3)),
+                max_size=20, unique_by=lambda t: t[2]))
+def test_harder_concepts_come_first_then_the_more_mentioned(entries):
+    out = sorted(entries, key=lambda e: learn.order_key(*e))
+    for (l1, c1, _), (l2, c2, _) in zip(out, out[1:]):
+        h1, h2 = l1 or learn.UNRATED, l2 or learn.UNRATED
+        assert h1 > h2 or (h1 == h2 and c1 >= c2)
+
+
+@given(st.lists(st.tuples(st.sampled_from([None, 1, 2, 3]), st.booleans()), min_size=1, max_size=12))
+def test_every_concept_of_the_week_is_in_exactly_one_place(spec):
+    conn = concept_world([(f"Concept {i}", level, done) for i, (level, done) in enumerate(spec)])
+    got, shelf = learn.concepts(conn, NOW), learn.learned(conn)
+    to_learn, familiar, kept = ({c["key"] for c in got["learn"]}, {c["key"] for c in got["familiar"]},
+                              {c["key"] for c in shelf})
+    assert len(to_learn) + len(familiar) + len(kept) == len(spec)          # nothing twice, nothing lost
+    assert to_learn | familiar | kept == {f"concept {i}" for i in range(len(spec))}
+    assert kept == {f"concept {i}" for i, (_, done) in enumerate(spec) if done}
+    assert all(c["level"] in (1, 2) for c in got["familiar"]) and all(c["level"] in (3, None) for c in got["learn"])
+    for part in (got["learn"], got["familiar"]):
+        assert part == sorted(part, key=lambda c: learn.order_key(c["level"], c["count"], c["key"]))
+
+
+def test_marking_a_concept_learned_moves_it_to_the_shelf_and_back():
+    conn = world()
+    assert learn.set_learned(conn, "  TARIFF ", True, NOW)
+    keys = {c["key"] for c in week(conn)}
+    shelf = learn.learned(conn)
+    assert "tariff" not in keys and "flow matching" in keys
+    assert [c["key"] for c in shelf] == ["tariff"] and shelf[0]["learned_at"] == iso(NOW)
+    assert shelf[0]["wiki"]["extract"] == "A tax on imports."
+    assert learn.set_learned(conn, "Tariff", False, NOW)
+    assert learn.learned(conn) == [] and "tariff" in {c["key"] for c in week(conn)}
+    assert not learn.set_learned(conn, "never named by any story", True, NOW)
+
+
+def test_a_wikipedia_hit_about_something_else_is_never_shown_as_the_explanation():
+    from mynews import explain
+    conn = world()
+    conn.execute("UPDATE concepts SET wiki_fits = 0 WHERE key = 'tariff'")
+    assert next(c for c in week(conn) if c["key"] == "tariff")["wiki"] is None
+    assert explain.cards(conn, ["Tariff"])[0]["wiki"] is None
+    learn.set_learned(conn, "Tariff", True, NOW)
+    assert learn.learned(conn)[0]["wiki"] is None
+    conn.execute("UPDATE concepts SET wiki_fits = 1 WHERE key = 'tariff'")
+    assert explain.cards(conn, ["Tariff"])[0]["wiki"]["title"] == "Tariff"
+
+
+def rate_world():
+    """Concepts 1-5: 1 an exact Wikipedia match, 2 and 3 other hits, 4 not asked, 5 no article."""
+    conn = memory_db()
+    for name, wiki in (("Tariff", "Tariff"), ("Pull request", "Distributed version control"),
+                       ("Repo rate", "Repurchase agreement"), ("Inflation", "Inflation"), ("Flow matching", None)):
+        conn.execute("INSERT INTO concepts (key, name, wiki_title, wiki_extract, wiki_url, checked_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?)", (name.lower(), name, wiki, wiki and "Text.",
+                                                   wiki and f"https://en.wikipedia.org/wiki/{wiki}", iso(NOW)))
+    conn.commit()
+    return conn
+
+
+RATE_ASKED = [1, 2, 3, 5]
+rate_junk = st.recursive(
+    st.none() | st.booleans() | st.integers(-3, 8) | st.text(max_size=12),
+    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(
+        st.sampled_from(["items", "id", "level", "wiki_fits"]), inner, max_size=4), max_leaves=20)
+rate_like = st.fixed_dictionaries({"items": st.one_of(st.lists(st.one_of(rate_junk, st.fixed_dictionaries({
+    "id": st.one_of(st.integers(-1, 7), st.booleans(), st.floats(), rate_junk),
+    "level": st.one_of(st.sampled_from(["common", "insider", "specialist", "expert", "", "Specialist"]), rate_junk),
+    "wiki_fits": st.one_of(st.booleans(), rate_junk),
+    "better_article": st.one_of(st.sampled_from(["Repurchase agreement", "Tariff", "tariff", "", "Git", "A|B"]),
+                                rate_junk)})),
+    max_size=12), rate_junk)})
+
+
+def rate(conn, data):
+    learn.Rate().apply(conn, {"ids": RATE_ASKED, "now": iso(NOW)}, data if isinstance(data, dict) else {})
+    return {r["id"]: r for r in conn.execute("SELECT rowid AS id, * FROM concepts")}
+
+
+@given(st.one_of(rate_like, rate_junk))
+def test_no_model_output_can_break_the_rating_or_rate_a_term_it_was_not_shown(data):
+    rows = rate(rate_world(), data)
+    assert rows[4]["rated_at"] is None and rows[4]["level"] is None and rows[4]["wiki_fits"] is None
+    for cid in RATE_ASKED:   # every term shown is marked, so none is asked about forever
+        assert rows[cid]["rated_at"] == iso(NOW) and rows[cid]["level"] in (None, 1, 2, 3)
+        assert rows[cid]["wiki_fits"] in (None, 0, 1)
+    assert rows[1]["wiki_fits"] != 0        # an article titled with the concept's own name stays
+    assert rows[5]["wiki_fits"] is None     # no article, nothing to fit
+    assert rows[1]["wiki_alt"] is None and rows[4]["wiki_alt"] is None   # its own article fits; not asked
+    for cid in RATE_ASKED:   # never the article it already has
+        alt = rows[cid]["wiki_alt"]
+        assert alt is None or (concept_key(alt) != concept_key(rows[cid]["wiki_title"] or "") and "|" not in alt)
+
+
+def test_the_rating_fuzz_reaches_the_storing_path():
+    from hypothesis import find
+    assert find(rate_like, lambda d: rate(rate_world(), d)[2]["level"] is not None)
+
+
+def test_the_rating_stores_levels_and_drops_a_hit_about_something_else():
+    rows = rate(rate_world(), {"items": [
+        {"id": 1, "level": "common", "wiki_fits": False},          # wrong: the title is the concept's own
+        {"id": 2, "level": "insider", "wiki_fits": False},
+        {"id": 2, "level": "common", "wiki_fits": True},           # a second answer is ignored
+        {"id": 3, "level": "specialist", "wiki_fits": True},
+        {"id": 4, "level": "common", "wiki_fits": True},           # not asked
+        {"id": 5, "level": "expert", "wiki_fits": True}]})         # not a level
+    assert [(rows[i]["level"], rows[i]["wiki_fits"]) for i in (1, 2, 3, 4, 5)] == \
+        [(1, 1), (2, 0), (3, 1), (None, None), (None, None)]
+    assert learn.Rate().build(rate_world(), {"ids": []}) is None
+
+
+def test_rating_is_planned_for_the_weeks_unrated_concepts_most_mentioned_first():
+    spec = [(f"Concept {i}", None, i == 0) for i in range(tuning.CONCEPT_RATE_MIN_PENDING + 3)]
+    conn = concept_world(spec)
+    conn.execute("INSERT INTO concepts (key, name, checked_at) VALUES ('old', 'Old', ?)", (iso(NOW),))  # in no story
+    conn.execute("UPDATE concepts SET checked_at = NULL WHERE key = 'concept 1'")       # Wikipedia not asked yet
+    conn.execute("UPDATE concepts SET rated_at = ? WHERE key = 'concept 2'", (iso(NOW),))
+    job = learn.plan_rating(conn, NOW)
+    payload = json.loads(conn.execute("SELECT payload FROM llm_jobs WHERE id = ?", (job,)).fetchone()[0])
+    names = [conn.execute("SELECT key FROM concepts WHERE rowid = ?", (i,)).fetchone()[0] for i in payload["ids"]]
+    # not unchecked (1), rated (2) or in no story ("old"); the learned one (0) is, for its shelf card
+    assert set(names) == {"concept 0"} | {f"concept {i}" for i in range(3, len(spec))}
+    counts = [1 + (int(n.split()[1]) % 3) for n in names]
+    assert counts == sorted(counts, reverse=True)
+    assert learn.plan_rating(conn, NOW) is None                          # one at a time
+
+
+def test_a_few_new_concepts_wait_for_company_unless_they_have_waited_long():
+    conn = concept_world([(f"Concept {i}", None, False) for i in range(3)])
+    assert learn.plan_rating(conn, NOW) is None
+    old = iso(NOW - timedelta(hours=tuning.CONCEPT_RATE_MAX_WAIT_HOURS + 1))
+    conn.execute("UPDATE concepts SET checked_at = ? WHERE key = 'concept 0'", (old,))
+    assert learn.plan_rating(conn, NOW) is not None
+
+
+def test_the_lists_stop_at_their_limits_and_keep_the_hardest(monkeypatch):
+    monkeypatch.setattr(tuning, "LEARN_CONCEPTS", 3)
+    monkeypatch.setattr(tuning, "LEARN_FAMILIAR", 2)
+    conn = concept_world([(f"Concept {i}", [None, 1, 2, 3][i % 4], False) for i in range(12)])
+    got = learn.concepts(conn, NOW)
+    assert [c["level"] for c in got["learn"]] == [3, 3, 3] and len(got["familiar"]) == 2
+    assert [c["level"] for c in got["familiar"]] == [2, 2]
+
+
+def test_a_junk_answer_never_marks_a_differently_titled_hit_either_way():
+    rows = rate(rate_world(), {"items": [{"id": 2, "level": "insider", "wiki_fits": "no"},
+                                         {"id": 3, "level": "specialist", "wiki_fits": None}]})
+    assert (rows[2]["level"], rows[2]["wiki_fits"]) == (2, None) and (rows[3]["level"], rows[3]["wiki_fits"]) == (3, None)
+
+
+def test_the_rating_is_told_what_the_reader_already_knows():
+    conn = rate_world()
+    assert "already knows" not in learn.Rate().build(conn, {"ids": [1, 2]})[0]
+    learn.set_learned(conn, "Inflation", True, NOW)
+    prompt = learn.Rate().build(conn, {"ids": [1, 2]})[0]
+    assert '"Inflation"' in prompt.split("Terms:")[0] and "Pull request" in prompt
+
+
+def test_the_rating_names_another_article_only_where_the_hit_is_wrong_or_missing():
+    rows = rate(rate_world(), {"items": [
+        {"id": 1, "level": "common", "wiki_fits": False, "better_article": "Customs duty"},     # own title: fits
+        {"id": 2, "level": "insider", "wiki_fits": False, "better_article": "Git"},
+        {"id": 3, "level": "specialist", "wiki_fits": True, "better_article": "Interest rate"},  # it fits: no lookup
+        {"id": 5, "level": "specialist", "wiki_fits": False, "better_article": "  Flow   matching "}]})
+    assert [rows[i]["wiki_alt"] for i in (1, 2, 3, 5)] == [None, "Git", None, "Flow matching"]
+    conn = rate_world()
+    rows = rate(conn, {"items": [{"id": 2, "level": "insider", "wiki_fits": False,
+                                  "better_article": "distributed version control"}]})   # the hit it already has
+    assert rows[2]["wiki_alt"] is None
+    conn = rate_world()
+    conn.execute("UPDATE concepts SET alt_checked_at = ? WHERE rowid = 3", (iso(NOW),))   # named one already
+    rows = rate(conn, {"items": [{"id": 2, "level": "insider", "wiki_fits": False, "better_article": "Git|Linux"},
+                                 {"id": 3, "level": "specialist", "wiki_fits": False, "better_article": "Interest rate"}]})
+    assert rows[2]["wiki_alt"] is None and rows[3]["wiki_alt"] is None and rows[3]["wiki_fits"] == 0

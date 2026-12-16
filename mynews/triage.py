@@ -59,8 +59,12 @@ SYSTEM = (
     + "".join(f"  - {name}: {desc}\n" for name, desc in SIGNALS.items())
     + "- summary: two plain sentences saying what happened, using only what the story says.\n"
     "- why_it_matters: one sentence on the consequence, for a non-expert.\n"
-    "- concepts: up to 3 specific terms a smart non-expert may need explained (a technique, "
-    "law, institution or mechanism named by its usual encyclopedia title). Empty if none.\n"
+    f"- concepts: up to {tuning.TRIAGE_CONCEPTS} terms the story turns on that a software builder "
+    "who follows tech news may not really understand: a technique, mechanism, law, institution, "
+    "or economic or scientific term, named by its usual encyclopedia title. Prefer the most specific "
+    "term (speculative decoding, not large language model; repo rate, not economy). Never name what "
+    "such a reader already knows (large language model, AI agent, API, cloud computing, open-source "
+    "software, venture capital, stock market, data breach). Empty if none.\n"
     "Return every story id exactly once."
 )
 
@@ -96,7 +100,7 @@ class Triage:
             if sid not in asked or sid in seen:
                 continue  # the model may only speak about stories it was shown, once each
             seen.add(sid)
-            concepts = brain.as_str_list(item.get("concepts"), 3, 80)
+            concepts = brain.as_str_list(item.get("concepts"), tuning.TRIAGE_CONCEPTS, 80)
             # Triage describes a story; it never hides one. Hiding needs a muted topic, a
             # similarity suspicion and a dedicated check (MuteCheck below), so one hostile
             # headline in a batch cannot make the others disappear.

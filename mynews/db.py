@@ -302,6 +302,26 @@ MIGRATIONS = [
     ALTER TABLE llm_jobs ADD COLUMN served_by TEXT NOT NULL DEFAULT '';
     UPDATE llm_jobs SET model = 'opus' WHERE model = 'sonnet' AND status = 'queued';
     """,
+    # 11 — the Learn page: how hard each concept is for this reader, whether its Wikipedia
+    # hit is really about it, and the concepts the reader has marked as learned
+    """
+    ALTER TABLE concepts ADD COLUMN level INTEGER;
+    ALTER TABLE concepts ADD COLUMN wiki_fits INTEGER;
+    ALTER TABLE concepts ADD COLUMN rated_at TEXT;
+    ALTER TABLE concepts ADD COLUMN learned_at TEXT;
+    """,
+    # 12 — when the Wikipedia search found the wrong article (or none), the rating names the
+    # right one and it is looked up by title. Concepts already rated that way are rated again.
+    """
+    ALTER TABLE concepts ADD COLUMN wiki_alt TEXT;
+    ALTER TABLE concepts ADD COLUMN alt_checked_at TEXT;
+    UPDATE concepts SET rated_at = NULL WHERE rated_at IS NOT NULL AND (wiki_fits = 0 OR wiki_url IS NULL);
+    """,
+    # 13 — the name check now accepts British and American spellings alike: look again at the
+    # named articles it turned down
+    """
+    UPDATE concepts SET alt_checked_at = NULL WHERE wiki_alt IS NOT NULL AND wiki_fits = 0;
+    """,
 ]
 
 

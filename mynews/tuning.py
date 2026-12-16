@@ -60,7 +60,10 @@ LLM_STRONG = "opus"
 LLM_FALLBACK = {LLM_STRONG: "sonnet"}
 # Strong: the kinds' own caps add up to 7 (2 idea runs, up to 3 judgings, 1 brief, 1 profile
 # review), one more than this. This shared cap is the one that holds: the last job waits a day.
-LLM_DAILY_CAP = {LLM_FAST: 80, LLM_STRONG: 6}
+# Fast: the kinds' own caps add up to exactly this (triage 50, merges 16, mute checks 6, obvious
+# checks 6, baselines 2, concept ratings 6), so none of them can take another's calls. Raised
+# 80 -> 86 on 2026-12-16 for the concept ratings, about 12k tokens each.
+LLM_DAILY_CAP = {LLM_FAST: 86, LLM_STRONG: 6}
 LLM_PAUSE_HOURS_LIMIT = 3.0   # after a usage-limit message
 LLM_PAUSE_HOURS_AUTH = 12.0   # after a login problem: needs a human
 
@@ -115,6 +118,14 @@ TRIAGE_MIN_GAP_MINUTES = 20
 TRIAGE_DAILY_CAP = 50
 TRIAGE_WINDOW_HOURS = 36
 CONCEPTS_PER_TICK = 4
+TRIAGE_CONCEPTS = 4               # concepts named per story (3 until 2026-12-16)
+# Rating how hard each concept is, and whether its Wikipedia hit fits (learn.Rate). Only the
+# week's unrated concepts are sent; uncalibrated starting values.
+CONCEPT_RATE_BATCH = 80
+CONCEPT_RATE_GAP_MINUTES = 45
+CONCEPT_RATE_DAILY_CAP = 6
+CONCEPT_RATE_MIN_PENDING = 10     # fewer than this wait, unless the oldest has waited this long:
+CONCEPT_RATE_MAX_WAIT_HOURS = 3
 
 # Ideas. Uncalibrated starting values.
 IDEA_STORY_WINDOW_HOURS = 60      # how far back generation looks for signals
@@ -158,6 +169,9 @@ BRIEF_THEMES = 6
 BRIEF_AFTER_HOUR_UTC = 10         # written once the overnight news is in: early morning in the
                                   # Americas. A guess at the reader's day, not a measurement.
 LEARN_DAYS = 7                    # concepts and trends look this far back
+LEARN_CONCEPTS = 60               # concepts to learn, hardest first
+LEARN_FAMILIAR = 40               # the ones rated common or known to anyone in tech, folded away
+CONCEPT_RATE_KNOWN_EXAMPLES = 30  # concepts the reader marked learned, shown to the rating as known
 # A story matches an open problem only if it clears all three. Measured 2026-12-15 with the
 # granite embedder on 1,036 live stories and 12 written problems: six unrelated ones (sourdough,
 # hiking boots, ...) peaked at 0.766-0.780 against every story, and for six real ones the

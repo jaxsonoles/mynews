@@ -12,6 +12,7 @@ from hypothesis import strategies as st
 from mynews.api import LANES, create_app, decode_cursor, encode_cursor, fts_query
 from mynews.config import Config
 from mynews.db import open_db
+from mynews import tuning
 from mynews.timeutil import iso
 
 from .conftest import NOW
@@ -313,7 +314,7 @@ def test_status_reports_budget_pause_and_counts():
     client = make([(1, "ai")])
     body = client.get("/api/status").json()
     assert body["counts"]["stories"] == 1 and body["paused_until"] is None
-    assert body["model"] == {"haiku": {"used": 0, "cap": 80}, "opus": {"used": 0, "cap": 6}}
+    assert body["model"] == {"haiku": {"used": 0, "cap": tuning.LLM_DAILY_CAP["haiku"]}, "opus": {"used": 0, "cap": 6}}
 
 
 def test_top_is_empty_until_stories_are_ranked_and_then_serves_them():
@@ -478,7 +479,8 @@ def test_brief_and_learn_endpoints_answer_even_when_empty():
     client = make([(1, "ai")])
     assert client.get("/api/brief").json() == {"brief": None}
     body = client.get("/api/learn").json()
-    assert body["concepts"] == [] and body["problems"] == [] and len(body["trends"]["days"]) == 7
+    assert body["concepts"] == body["familiar"] == body["learned"] == [] and body["problems"] == []
+    assert len(body["trends"]["days"]) == 7
     conn = open_db(client.tmp.name + "/t.db")
     conn.execute("INSERT INTO briefs (day, created_at, data) VALUES ('2026-12-15', ?, ?)",
                  (iso(NOW), '{"headline": "H", "themes": [{"title": "T", "what_happened": "W", '
@@ -558,3 +560,17 @@ def test_a_test_notification_needs_a_device_and_is_left_for_the_worker():
     conn = open_db(Path(client.tmp.name) / "t.db")
     assert conn.execute("SELECT kind, status FROM notifications").fetchall()[0][:] == ("test", "pending")
     assert conn.execute("SELECT count(*) FROM pushes").fetchone()[0] == 0     # the API sends nothing
+
+
+def test_a_concept_can_be_marked_learned_and_put_back():
+    client = make([(1, "ai")])
+    conn = open_db(client.tmp.name + "/t.db")
+    conn.execute("INSERT INTO concepts (key, name) VALUES ('mixture of experts', 'Mixture of experts')")
+    conn.commit()
+    assert client.put("/api/concepts/learned", json={"name": "Mixture of Experts", "learned": True}).json() == \
+        {"learned": True}
+    assert [c["key"] for c in client.get("/api/learn").json()["learned"]] == ["mixture of experts"]
+    client.put("/api/concepts/learned", json={"name": "mixture of experts", "learned": False})
+    assert client.get("/api/learn").json()["learned"] == []
+    assert client.put("/api/concepts/learned", json={"name": "nothing", "learned": True}).status_code == 404
+    assert client.put("/api/concepts/learned", json={"name": "", "learned": True}).status_code == 422

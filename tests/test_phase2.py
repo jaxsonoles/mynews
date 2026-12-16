@@ -103,7 +103,7 @@ def test_no_model_output_can_break_triage_or_touch_other_stories(data):
         assert r["triaged_at"] == iso(NOW)
         assert r["significance"] is None or 0 <= r["significance"] <= 10
         assert set(json.loads(r["signals"])) <= set(triage.SIGNAL_NAMES)
-        assert len(json.loads(r["concepts"])) <= 3 and len(r["brief"] or "") <= 600
+        assert len(json.loads(r["concepts"])) <= tuning.TRIAGE_CONCEPTS and len(r["brief"] or "") <= 600
     # Triage describes stories; nothing it says can hide one.
     assert all((r["muted"], r["mute_checked"]) == (0, 0) for r in rows.values())
 
@@ -178,6 +178,11 @@ def test_wikipedia_parsing_never_raises(body):
 def wiki_body(**page) -> bytes:
     return json.dumps({"query": {"pages": [{"title": "Tariff", "extract": "A tariff is a tax.",
                                             "fullurl": "https://en.wikipedia.org/wiki/Tariff"} | page]}}).encode()
+
+
+def test_only_an_article_becomes_a_card():
+    assert explain.parse_wiki(wiki_body(ns=0)) is not None
+    assert explain.parse_wiki(wiki_body(ns=118)) is None and explain.parse_wiki(wiki_body(ns=2)) is None
 
 
 def test_wikipedia_card_fields():
@@ -552,3 +557,86 @@ def test_a_lookup_wikipedia_rejects_is_a_miss_and_does_not_block_the_rest():
     cards = explain.cards(conn, ["Bad title", "Tariff"])
     assert cards[0]["wiki"] is None and cards[1]["wiki"]["title"] == "Tariff"
     assert conn.execute("SELECT count(*) FROM concepts WHERE checked_at IS NULL").fetchone()[0] == 0
+
+
+# --- the article the rating names instead ------------------------------------
+
+words = st.text(st.sampled_from("abc XYZ-é"), max_size=12)
+
+
+@given(words, words, words)
+def test_an_article_mentions_a_concept_however_either_is_cased_or_spaced(name, title, extract):
+    m = explain.mentions(name, title, extract)
+    assert explain.mentions(name.upper(), title.lower(), "  " + extract.swapcase()) == m
+    assert explain.mentions(name, title, extract + " more text") >= m      # more text never unsays it
+    assert explain.mentions(name + " (qualifier)", title, extract) == m      # a qualifier is not needed
+    if "(" not in name and any(c.isalnum() for c in name) and not set("+#") & set(name):
+        assert explain.mentions(name, name, "")
+
+
+def test_a_mention_must_be_whole_words():
+    assert explain.mentions("Repo rate", "Repurchase agreement", "Also known as a repo rate, it is...")
+    assert not explain.mentions("Repo", "Reporter", "Reporting on reports.")
+    assert not explain.mentions("KV cache", "Cache", "A cache stores KV pairs.")
+    assert not explain.mentions("()", "Anything", "")
+    assert explain.mentions("Tariffs", "Tariff", "") and explain.mentions("GPUs", "Graphics processing unit", "(GPU)")
+    assert not explain.mentions("C++", "C (programming language)", "C is a language.")
+    assert not explain.mentions("Bus", "Bu", "")                                  # too short to be a plural
+    assert explain.mentions("Organised crime", "Organized crime", "")
+    assert explain.mentions("Colour theory", "", "In art, color theory is...")
+    assert explain.mentions("Behaviour shift", "Behavior shift", "")
+    assert not explain.mentions("Organised crime", "Organized religion", "")
+
+
+SPELLINGS = [("organise", "organize"), ("organisation", "organization"), ("organised", "organized"),
+             ("colour", "color"), ("behaviours", "behaviors"), ("realising", "realizing"),
+             ("tumour", "tumor"), ("optimiser", "optimizer"), ("prior", "prior"), ("rate", "rate")]
+
+
+@given(st.lists(st.sampled_from(SPELLINGS), min_size=1, max_size=4), st.text("ab ", max_size=6))
+def test_british_and_american_spellings_match_each_other(pairs, around):
+    british, american = " ".join(b for b, _ in pairs), " ".join(a for _, a in pairs)
+    assert explain.mentions(british, around + " " + american, "")
+    assert explain.mentions(american, "", british + " " + around)
+
+
+def alt_db(alt="Repurchase agreement"):
+    conn = memory_db()
+    conn.execute("INSERT INTO concepts (key, name, wiki_title, wiki_extract, wiki_url, checked_at, wiki_fits, "
+                 "wiki_alt) VALUES ('repo rate', 'Repo rate', 'Interest', 'Money.', "
+                 "'https://en.wikipedia.org/wiki/Interest', ?, 0, ?)", (iso(NOW), alt))
+    return conn
+
+
+def test_the_named_article_is_used_only_if_it_names_the_concept():
+    good = wiki_body(title="Repurchase agreement", extract="A repo rate is the rate on a repurchase agreement.",
+                     fullurl="https://en.wikipedia.org/wiki/Repurchase_agreement")
+    conn = alt_db()
+
+    class Recording(WikiFetcher):
+        async def get(self, url, etag=None, last_modified=None, **kw):
+            asked.append(url)
+            return await super().get(url)
+
+    asked = []
+    assert asyncio.run(explain.resolve(conn, Recording([good]), NOW, limit=5)) == 1
+    assert asked == [explain.title_url("Repurchase agreement")]                # by title, not a search
+    card, = explain.cards(conn, ["Repo rate"])
+    assert card["wiki"]["title"] == "Repurchase agreement"
+    # Naming the concept is not being about it: the rating judges the new article once more.
+    assert tuple(conn.execute("SELECT wiki_fits, rated_at FROM concepts").fetchone()) == (None, None)
+    unrelated = wiki_body(title="Repurchase agreement", extract="A sale of securities with a promise to buy back.",
+                          fullurl="https://en.wikipedia.org/wiki/Repurchase_agreement")
+    for body in (unrelated, b'{"query": {"pages": [{"title": "Nope", "missing": true}]}}'):
+        conn = alt_db()
+        assert asyncio.run(explain.resolve(conn, WikiFetcher([body]), NOW, limit=5)) == 1
+        assert explain.cards(conn, ["Repo rate"])[0]["wiki"] is None     # still the wrong hit, still hidden
+        assert asyncio.run(explain.resolve(conn, WikiFetcher([]), NOW, limit=5)) == 0   # asked once only
+
+
+def test_a_named_article_waits_out_a_failure_like_any_lookup():
+    conn = alt_db()
+    assert asyncio.run(explain.resolve(conn, WikiFetcher([None]), NOW, limit=5)) == 0
+    assert conn.execute("SELECT alt_checked_at FROM concepts").fetchone()[0] is None
+    assert asyncio.run(explain.resolve(conn, WikiFetcher([]), NOW + timedelta(minutes=5), limit=5)) == 0
+    assert asyncio.run(explain.resolve(conn, WikiFetcher([wiki_body()]), NOW + timedelta(minutes=16), limit=5)) == 1

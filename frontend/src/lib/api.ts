@@ -242,14 +242,26 @@ export type DailyBrief = {
   watch: string[]
 }
 
+/** 1 common, 2 known to anyone who follows tech, 3 specialist; null until rated. */
+export type ConceptLevel = 1 | 2 | 3 | null
+
+type ConceptCard = {
+  key: string
+  name: string
+  level: ConceptLevel
+  wiki: { title: string; extract: string; url: string } | null
+  video_url: string
+}
+
+export type LearnConcept = ConceptCard & { count: number; stories: StoryRef[] }
+export type LearnedConcept = ConceptCard & { learned_at: string }
+
 export type LearnData = {
-  concepts: {
-    name: string
-    count: number
-    stories: StoryRef[]
-    wiki: { title: string; extract: string; url: string } | null
-    video_url: string
-  }[]
+  concepts: LearnConcept[]
+  /** Rated common or known to anyone in tech: folded away under the concepts to learn.
+   * `familiar` and `learned` are absent from copies saved before the learned shelf existed. */
+  familiar?: LearnConcept[]
+  learned?: LearnedConcept[]
   trends: { days: string[]; signals: { signal: string; total: number; by_day: number[] }[] }
   problems: { id: number; problem: string; stories: (StoryRef & { similarity: number; strong: boolean })[] }[]
 }
@@ -257,6 +269,8 @@ export type LearnData = {
 export const learnApi = {
   brief: () => request<{ brief: DailyBrief | null }>("/api/brief"),
   learn: () => request<LearnData>("/api/learn"),
+  setLearned: (name: string, learned: boolean) =>
+    request<{ learned: boolean }>("/api/concepts/learned", json("PUT", { name, learned })),
 }
 
 export type NotifyKind = "big" | "problem" | "idea" | "brief" | "system"

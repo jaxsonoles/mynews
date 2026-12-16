@@ -52,3 +52,32 @@ def test_statements_are_split_whole_including_triggers():
     assert all(sqlite3.complete_statement(p) for p in parts)
     assert sum(p.startswith("CREATE TRIGGER") for p in parts) == 2
     assert sum(p.startswith("CREATE TABLE") for p in parts) == 5
+
+
+def test_concepts_rated_before_the_article_suggestions_are_rated_again_if_their_hit_was_wrong(monkeypatch):
+    conn = connect(":memory:")
+    monkeypatch.setattr("mynews.db.MIGRATIONS", MIGRATIONS[:11])
+    migrate(conn)
+    conn.executescript(
+        "INSERT INTO concepts (key, name, wiki_url, wiki_fits, rated_at) VALUES "
+        "('fits', 'Fits', 'https://en.wikipedia.org/wiki/F', 1, 'x'), "
+        "('wrong', 'Wrong', 'https://en.wikipedia.org/wiki/W', 0, 'x'), "
+        "('none', 'None', NULL, NULL, 'x'), ('unrated', 'Unrated', NULL, NULL, NULL);")
+    monkeypatch.setattr("mynews.db.MIGRATIONS", MIGRATIONS)
+    migrate(conn)
+    rated = {r[0]: r[1] for r in conn.execute("SELECT key, rated_at FROM concepts")}
+    assert rated == {"fits": "x", "wrong": None, "none": None, "unrated": None}
+
+
+def test_named_articles_turned_down_before_the_spelling_rule_are_looked_up_again(monkeypatch):
+    conn = connect(":memory:")
+    monkeypatch.setattr("mynews.db.MIGRATIONS", MIGRATIONS[:12])
+    migrate(conn)
+    conn.executescript(
+        "INSERT INTO concepts (key, name, wiki_fits, wiki_alt, alt_checked_at) VALUES "
+        "('refused', 'Refused', 0, 'Other', 'x'), ('taken', 'Taken', NULL, 'Taken', 'x'), "
+        "('judged', 'Judged', 1, 'Judged', 'x'), ('plain', 'Plain', 0, NULL, NULL);")
+    monkeypatch.setattr("mynews.db.MIGRATIONS", MIGRATIONS)
+    migrate(conn)
+    checked = {r[0]: r[1] for r in conn.execute("SELECT key, alt_checked_at FROM concepts")}
+    assert checked == {"refused": None, "taken": "x", "judged": "x", "plain": None}
