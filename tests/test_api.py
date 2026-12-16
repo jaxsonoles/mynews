@@ -317,12 +317,32 @@ def test_status_reports_budget_pause_and_counts():
 
 def test_top_is_empty_until_stories_are_ranked_and_then_serves_them():
     client = make([(1, "ai"), (2, "world"), (3, "ai")])
-    assert client.get("/api/top").json() == {"stories": []}
+    assert client.get("/api/top").json() == {"big": [], "stories": []}
     conn = open_db(client.tmp.name + "/t.db")
     conn.execute("UPDATE stories SET top_score = 0.1 * id, relevance = 0.5, impact = 0.5")
     conn.commit()
     top = client.get("/api/top").json()["stories"]
     assert {s["id"] for s in top} == {1, 2, 3} and all(s["slot"] for s in top)
+
+
+def test_the_big_stories_lead_top_with_their_thread_and_are_not_repeated():
+    client = make([(1, "ai"), (2, "ai"), (3, "world"), (4, "ai")])
+    conn = open_db(client.tmp.name + "/t.db")
+    conn.execute("UPDATE stories SET top_score = 0.1 * id, relevance = 0.5, impact = 0.5")
+    conn.execute("UPDATE stories SET big = 0.8, thread = '[2, 4]', thread_outlets = 9, impact = 0.6 WHERE id = 1")
+    conn.execute("UPDATE stories SET big = 0.7, thread = '[1, 4]', thread_outlets = 9 WHERE id = 2")
+    conn.execute("UPDATE stories SET big = 0.7, thread = '[1, 2]', thread_outlets = 9 WHERE id = 4")
+    conn.execute("UPDATE stories SET dismissed = 1 WHERE id = 4")
+    conn.commit()
+    assert client.get("/api/top").json()["big"] == []   # hidden anywhere: the thread is gone
+    conn.execute("UPDATE stories SET dismissed = 0 WHERE id = 4")
+    conn.commit()
+    body = client.get("/api/top").json()
+    big, = body["big"]
+    assert big["id"] == 1 and big["slot"] == "big"
+    assert big["thread"]["outlets"] == 9 and big["thread"]["n_stories"] == 3
+    assert {s["id"] for s in big["thread"]["stories"]} == {2, 4}
+    assert 1 not in {s["id"] for s in body["stories"]}
 
 
 # --- ideas -----------------------------------------------------------------

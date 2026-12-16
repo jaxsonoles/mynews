@@ -88,6 +88,19 @@ TOP_PER_LANE_CAP = 6
 MMR_LAMBDA = 0.7
 ADJACENT_BAND = (0.40, 0.70)      # relevance percentile
 OUTSIDE_BELOW = 0.40
+# The big stories: what is most widely covered, whoever it is for. Set 2026-12-16 by reading
+# the threads these make on five days of live headlines (2,188 stories): at 0.87 the nine
+# GPT-6.3 Astra stories join and none of the AstraZeneca ones do; at 0.85 long headlines
+# that merely share a rare word began to join. Rerun spikes/big_stories.py to check.
+# Not calibrated on labels.
+BIG_POOL_DAYS = 7                 # coverage this old still counts toward a thread
+BIG_LINK_COS = 0.87               # headline similarity needed, on top of a shared rare name
+BIG_NAME_CAPS = 0.8               # a word capitalised this often mid-headline is a name
+BIG_NAME_MAX_SHARE = 0.01         # a name in more than this share of the week's stories
+BIG_NAME_MIN_DF = 5               # (and at least this many) links nothing: Google, Trump
+BIG_HALF_LIFE_HOURS = 72.0        # an outlet's weight halves this long after it last covered it
+BIG_SLOTS = {"tech": 4, "world": 2}
+BIG_THREAD_SHOWN = 6              # related stories listed under a big story
 CLASSIFIER_MIN_LABELS = 20        # with at least 5 of each class
 CLASSIFIER_BLEND = 0.5
 CLASSIFIER_L2 = 1.0

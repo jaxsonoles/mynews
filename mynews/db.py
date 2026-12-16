@@ -251,6 +251,12 @@ MIGRATIONS = [
         data       TEXT NOT NULL
     );
     """,
+    # 8 — the big stories: impact of the thread a story belongs to, whoever it is for
+    """
+    ALTER TABLE stories ADD COLUMN big REAL;
+    ALTER TABLE stories ADD COLUMN thread TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE stories ADD COLUMN thread_outlets INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
 
 

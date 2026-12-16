@@ -25,7 +25,7 @@ function Concepts({ concepts }: { concepts: LearnData["concepts"] }) {
     return <Notice>No concepts yet. They are collected as the model reads the day's stories.</Notice>
   }
   return (
-    <ul className="flex flex-col divide-y">
+    <ul className="broadsheet max-lg:flex max-lg:flex-col max-lg:divide-y">
       {concepts.map((c) => (
         <li key={c.name} className="flex flex-col gap-1.5 py-4 text-base">
           <div className="flex items-baseline justify-between gap-3">
@@ -57,8 +57,8 @@ function Trends({ trends }: { trends: LearnData["trends"] }) {
   if (live.length === 0) return <Notice>No signals recorded this week yet.</Notice>
   const peak = Math.max(...live.flatMap((s) => s.by_day), 1)
   return (
-    <div className="flex flex-col gap-4 py-4 text-base">
-      <p className="text-muted-foreground">
+    <div className="flex flex-col gap-4 py-4 text-base lg:grid lg:grid-cols-[repeat(auto-fill,minmax(28rem,1fr))] lg:gap-x-12 lg:gap-y-8">
+      <p className="text-muted-foreground lg:col-span-full">
         Stories per day carrying each kind of change, over the last {trends.days.length} days. A kind
         that keeps turning up is where to look for something to build.
       </p>
@@ -98,7 +98,7 @@ function Problems({ problems }: { problems: LearnData["problems"] }) {
     )
   }
   return (
-    <ul className="flex flex-col divide-y">
+    <ul className="broadsheet max-lg:flex max-lg:flex-col max-lg:divide-y">
       {problems.map((p) => (
         <li key={p.id} className="flex flex-col gap-2 py-4 text-base">
           <h2 className="text-lg leading-tight font-bold">{p.problem}</h2>

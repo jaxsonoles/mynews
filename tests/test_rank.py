@@ -2,6 +2,7 @@
 import math
 
 import numpy as np
+import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 from hypothesis.extra.numpy import arrays
@@ -247,3 +248,164 @@ def test_mmr_prefers_a_different_story_over_a_near_copy():
     cands = [Candidate(1, "ai", 1.0, 1, 1, False, a), Candidate(2, "ai", 0.95, 1, 1, False, a.copy()),
              Candidate(3, "ai", 0.80, 1, 1, False, b)]
     assert [c.id for c in rank.mmr(cands, 2, [])] == [1, 3]
+
+
+# --- the big stories -------------------------------------------------------
+
+words = st.sampled_from(["Skydive", "skydive", "Astra", "astra", "launch", "Launch", "OpenAI", "the", "new",
+                         "Gemini", "review", "Review", "6.3", "AI"])
+headlines = st.lists(words, min_size=1, max_size=8).map(" ".join)
+
+
+@given(st.lists(headlines, max_size=20), st.randoms())
+def test_names_ignore_headline_order_and_need_capitals(titles, rnd):
+    found = rank.names(titles)
+    shuffled = titles[:]
+    rnd.shuffle(shuffled)
+    assert rank.names(shuffled) == found
+    later = {w for t in titles for w in t.split()[1:]}
+    for name in found:
+        assert any(w.casefold() == name and w[0].isupper() for w in later)
+        assert len(name) >= 3 and not name.isdigit()
+
+
+def test_a_name_must_stay_capitalised_and_the_first_word_does_not_count():
+    titles = ["OpenAI ships Skydive", "Why Skydive matters", "Launch day for skydive fans", "Review of the launch"]
+    found = rank.names(titles)
+    assert "skydive" not in found          # one use in three is lower case
+    assert "launch" not in found           # capitalised only as a first word
+    assert "openai" not in found           # only ever a first word
+    assert rank.names(titles, caps=0.6) >= {"skydive"}
+
+
+@st.composite
+def headline_items(draw):
+    """Headlines for `threads`: story ids, name sets and unit vectors. Vectors are a few
+    shared directions plus a little noise, so some pairs clear the link threshold."""
+    n = draw(st.integers(0, 30))
+    rows = draw(st.lists(st.tuples(st.integers(1, 12), st.frozensets(st.sampled_from("abcdefg"), max_size=3),
+                                   st.integers(0, 3)), min_size=n, max_size=n))
+    rng = np.random.default_rng(draw(st.integers(0, 2**32 - 1)))
+    base = rng.normal(size=(4, DIM))
+    vecs = np.array([base[k] + rng.normal(scale=draw(st.sampled_from([0.0, 0.2, 0.5])), size=DIM)
+                     for _, _, k in rows]).reshape(len(rows), DIM)
+    if len(rows):
+        vecs /= np.linalg.norm(vecs, axis=1, keepdims=True)
+    return [r[0] for r in rows], [r[1] for r in rows], vecs
+
+
+@given(headline_items(), st.integers(1, 12), st.floats(0.5, 0.99))
+def test_threads_are_reflexive_and_symmetric(items, max_df, cos):
+    story_of, item_names, vecs = items
+    found = rank.threads(story_of, item_names, vecs, max_df, cos)
+    assert set(found) == set(story_of)
+    for sid, members in found.items():
+        assert sid in members and members <= set(story_of)
+        for m in members:
+            assert sid in found[m]
+
+
+@given(headline_items(), st.integers(1, 12), st.floats(0.5, 0.99), st.randoms())
+def test_threads_ignore_headline_order(items, max_df, cos, rnd):
+    story_of, item_names, vecs = items
+    order = list(range(len(story_of)))
+    rnd.shuffle(order)
+    again = rank.threads([story_of[i] for i in order], [item_names[i] for i in order],
+                         vecs[order] if len(order) else vecs, max_df, cos)
+    assert again == rank.threads(story_of, item_names, vecs, max_df, cos)
+
+
+@given(headline_items(), st.integers(1, 12), st.floats(0.5, 0.99), st.floats(0, 0.3))
+def test_a_stricter_threshold_never_joins_more(items, max_df, cos, more):
+    story_of, item_names, vecs = items
+    loose = rank.threads(story_of, item_names, vecs, max_df, cos)
+    strict = rank.threads(story_of, item_names, vecs, max_df, min(cos + more, 1.0))
+    assert all(strict[s] <= loose[s] for s in loose)
+
+
+@given(headline_items(), st.floats(0.5, 0.99))
+def test_headlines_without_shared_names_never_join(items, cos):
+    story_of, _, vecs = items
+    found = rank.threads(story_of, [frozenset()] * len(story_of), vecs, 100, cos)
+    assert all(members == {sid} for sid, members in found.items())
+
+
+def test_a_name_used_too_widely_links_nothing_and_the_rarest_name_leads():
+    v = np.ones((4, DIM)) / math.sqrt(DIM)
+    google = [frozenset({"google", "lyria"}), frozenset({"google", "gemini"}),
+              frozenset({"google", "gemini"}), frozenset({"google"})]
+    found = rank.threads([1, 2, 3, 4], google, v, max_df=10)
+    # Lyria's own name is rarer than Google, so Google is not what links it; the two Gemini
+    # stories share their rarest name; the headline naming only Google joins through it.
+    assert found[1] == {1, 4} and found[2] == {2, 3, 4} and found[4] == {1, 2, 3, 4}
+    assert rank.threads([1, 2, 3, 4], google, v, max_df=3)[4] == {4}
+
+
+outlet_maps = st.dictionaries(st.integers(1, 8), st.dictionaries(
+    st.sampled_from(["reuters.com", "openai.com", "techcrunch.com", "news.ycombinator.com", "blog.example"]),
+    st.floats(0, 500, allow_nan=False), max_size=5), max_size=8)
+
+
+@given(outlet_maps, st.frozensets(st.integers(1, 8)), st.frozensets(st.integers(1, 8)))
+def test_reach_never_falls_as_a_thread_grows_and_counts_an_outlet_once(outlets, a, b):
+    small, n_small = rank.reach(outlets, a)
+    big, n_big = rank.reach(outlets, a | b)
+    assert big >= small - 1e-12 and n_big >= n_small
+    assert n_big == len({d for s in a | b for d in outlets.get(s, {})})
+    assert 0.0 <= big <= n_big
+
+
+@given(outlet_maps, st.frozensets(st.integers(1, 8)), st.floats(0, 100, allow_nan=False))
+def test_older_coverage_never_weighs_more(outlets, members, extra):
+    aged = {s: {d: age + extra for d, age in ds.items()} for s, ds in outlets.items()}
+    assert rank.reach(aged, members)[0] <= rank.reach(outlets, members)[0] + 1e-12
+
+
+@st.composite
+def big_candidates(draw):
+    """Candidates whose threads are symmetric, as `threads` makes them."""
+    n = draw(st.integers(0, 25))
+    rows = draw(st.lists(st.tuples(st.sampled_from(LANES), unit01, unit01, st.booleans()),
+                         min_size=n, max_size=n))
+    pairs = draw(st.lists(st.tuples(st.integers(1, max(n, 1)), st.integers(1, max(n, 1))), max_size=30))
+    thread = {i: {i} for i in range(1, n + 1)}
+    for a, b in pairs:
+        if a <= n and b <= n:
+            thread[a].add(b)
+            thread[b].add(a)
+    return [rank.BigCandidate(i + 1, lane, b, imp, muted, frozenset(thread[i + 1] - {i + 1}))
+            for i, (lane, b, imp, muted) in enumerate(rows)]
+
+
+@given(big_candidates(), st.frozensets(st.integers(1, 25), max_size=4))
+def test_big_stories_are_distinct_threads_within_their_slots(cands, hidden):
+    by = {c.id: c for c in cands}
+    picked = rank.assemble_big(cands, set(hidden))
+    assert len(picked) == len(set(picked))
+    assert sum(1 for i in picked if by[i].lane == "world") <= tuning.BIG_SLOTS["world"]
+    assert sum(1 for i in picked if by[i].lane != "world") <= tuning.BIG_SLOTS["tech"]
+    for i in picked:
+        assert not (by[i].thread | {i}) & hidden
+        assert not by[i].muted or by[i].big >= tuning.IMPACT_OVERRIDE
+        assert all(j not in by[i].thread for j in picked if j != i)
+
+
+@given(big_candidates(), st.randoms())
+def test_big_stories_ignore_candidate_order(cands, rnd):
+    shuffled = cands[:]
+    rnd.shuffle(shuffled)
+    assert rank.assemble_big(shuffled) == rank.assemble_big(cands)
+
+
+def test_a_newsletter_naming_two_launches_stands_for_neither():
+    digest = rank.BigCandidate(1, "analysis", 0.9, 0.1, False, frozenset({2, 3}))
+    skydive = rank.BigCandidate(2, "ai", 0.6, 0.6, False, frozenset({1}))
+    gemini = rank.BigCandidate(3, "ai", 0.7, 0.62, False, frozenset({1}))
+    assert rank.assemble_big([digest, skydive, gemini]) == [3, 2]
+
+
+def test_an_outlet_weighs_by_its_newest_word_on_the_thread():
+    outlets = {1: {"openai.com": 120.0}, 2: {"openai.com": 0.0, "blog.example": 72.0}}
+    coverage, n = rank.reach(outlets, {1, 2}, half_life=72.0)
+    assert n == 2 and coverage == pytest.approx(1.0 + 0.3 * 0.5)
+    assert rank.reach(outlets, {1}, half_life=72.0)[0] == pytest.approx(0.5 ** (120 / 72))

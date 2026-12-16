@@ -291,6 +291,39 @@ def test_dismissed_and_down_voted_stories_leave_top():
     assert first[0] not in after and first[1] not in after and len(after) == len(set(after))
 
 
+def skydive_db():
+    """The ranking fixture plus one launch covered by three outlets, each its own story."""
+    conn, _ = ranked_db()
+    words = "Skydive, the agent that drives your computer by voice today"
+    launch = stories(conn, [f"{lead} {words}" for lead in ("Introducing", "Reviewing", "Explaining")],
+                     lane="ai", sid="k")[-3:]
+    return conn, launch
+
+
+def test_coverage_spread_over_several_stories_makes_one_big_story():
+    conn, launch = skydive_db()
+    ranker.tick(conn, NOW)
+    rows = {r["id"]: r for r in conn.execute("SELECT id, big, thread, thread_outlets FROM stories")}
+    for sid in launch:
+        assert set(json.loads(rows[sid]["thread"])) == set(launch) - {sid}
+        assert rows[sid]["thread_outlets"] == 3
+    # Headlines alike in wording but sharing no name stay on their own.
+    assert all(json.loads(r["thread"]) == [] for sid, r in rows.items() if sid not in launch)
+    assert all(0.0 <= r["big"] <= 1.0 for r in rows.values())
+    big = ranker.big(conn, NOW)
+    assert len(set(big) & set(launch)) == 1
+    assert not set(big) & {i for i, _ in ranker.top(conn, NOW, frozenset(big))}
+
+
+def test_hiding_any_story_of_a_thread_takes_the_thread_out_of_the_big_stories():
+    conn, launch = skydive_db()
+    ranker.tick(conn, NOW)
+    conn.execute("UPDATE stories SET dismissed = 1 WHERE id = ?", (launch[1],))
+    assert not set(ranker.big(conn, NOW)) & set(launch)
+    conn.execute("UPDATE stories SET dismissed = 0, vote = -1 WHERE id = ?", (launch[1],))
+    assert not set(ranker.big(conn, NOW)) & set(launch)
+
+
 def test_feedback_only_counts_once_there_is_enough_of_it():
     conn, ids = ranked_db()
     conn.execute("UPDATE stories SET vote = 1 WHERE title LIKE '%tariff%' AND id % 2 = 0")

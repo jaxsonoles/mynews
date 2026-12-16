@@ -72,7 +72,7 @@ function Lines() {
   const suggested = entries.filter((e) => e.status === "suggested")
 
   return (
-    <div className="flex flex-col gap-8 py-4">
+    <div className="flex flex-col gap-8 py-4 lg:block lg:columns-[26rem] lg:gap-12 lg:*:mb-10 lg:*:break-inside-avoid">
       {suggested.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="text-xl leading-tight font-bold">Suggested by the model</h2>
@@ -232,7 +232,7 @@ function Usage() {
   const learning = s.learning
 
   return (
-    <div className="flex flex-col gap-6 py-4 text-sm">
+    <div className="flex flex-col gap-6 py-4 text-sm lg:grid lg:grid-cols-2 lg:gap-x-12">
       <section className="flex flex-col gap-3">
         <h2 className="text-xl leading-tight font-bold">Model calls today</h2>
         <p className="text-muted-foreground">
@@ -256,7 +256,7 @@ function Usage() {
           {s.counts.queued} jobs waiting. {s.counts.triaged} of {s.counts.stories} stories read by the model.
         </p>
       </section>
-      <Separator />
+      <Separator className="lg:hidden" />
       <section className="flex flex-col gap-2">
         <h2 className="text-xl leading-tight font-bold">Learning from your feedback</h2>
         {learning ? (
@@ -270,8 +270,8 @@ function Usage() {
           <p className="text-muted-foreground">No ranking pass has run yet.</p>
         )}
       </section>
-      <Separator />
-      <p className="text-muted-foreground">
+      <Separator className="lg:hidden" />
+      <p className="text-muted-foreground lg:col-span-full">
         {s.counts.sources} sources polled, {s.counts.failing} failing.
       </p>
     </div>

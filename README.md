@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="96" height="96" alt="MyNews logo: a letter M shaped like an open newspaper, with a rust dot above the fold">
 
 # MyNews
 

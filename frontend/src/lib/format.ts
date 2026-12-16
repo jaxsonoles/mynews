@@ -13,6 +13,7 @@ export const LANES: { id: Lane; label: string }[] = [
 export const laneLabel = (lane: Lane) => LANES.find((l) => l.id === lane)?.label ?? lane
 
 export const SLOT_LABEL: Record<Slot, string | null> = {
+  big: null,
   "for-you": null,
   adjacent: "Near your interests",
   outside: "Outside your interests",

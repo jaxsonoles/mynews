@@ -216,7 +216,7 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
     await step("rank", lambda: rank_if_due(conn, now, force=bool(edited)))
     await step("explain", lambda: explain.resolve(conn, fetcher, now))
     await step("read ahead", lambda: reader.prefetch(
-        conn, fetcher, [i for i, _ in ranker.top(conn, now)], now))
+        conn, fetcher, ranker.big(conn, now) + [i for i, _ in ranker.top(conn, now)], now))
     await step("prior art", lambda: novelty.search_next(conn, fetcher, now))
     for name, plan in (("triage", triage.plan), ("merges", merge.plan),
                        ("mute checks", triage.plan_mute_check), ("idea baseline", ideas.plan_baseline),

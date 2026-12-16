@@ -9,9 +9,9 @@ import { api, type Story } from "@/lib/api"
 import { laneLabel, percent, SIGNAL_LABEL, SLOT_LABEL, timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-type Props = { story: Story; surface: string; position: number }
+type Props = { story: Story; surface: string; position: number; lead?: boolean }
 
-export function StoryCard({ story, surface, position }: Props) {
+export function StoryCard({ story, surface, position, lead: isLead = false }: Props) {
   const setSaved = useSetSaved()
   const vote = useVote()
   const dismiss = useDismiss()
@@ -29,18 +29,27 @@ export function StoryCard({ story, surface, position }: Props) {
           slot,
           lead?.domain,
           <time dateTime={story.published_at}>{timeAgo(story.published_at)}</time>,
-          story.n_domains > 1 && `${story.n_domains} outlets`,
+          story.thread
+            ? `${story.thread.outlets} outlets${story.thread.n_stories > 1 ? ` · ${story.thread.n_stories} stories` : ""}`
+            : story.n_domains > 1 && `${story.n_domains} outlets`,
           story.reliability === "unverified" && "Unverified source",
           ...story.signals.map((s) => SIGNAL_LABEL[s] ?? s),
         ]}
       />
-      <h2 className="text-[1.35rem] leading-[1.2] font-bold text-balance">
+      <h2
+        className={cn(
+          "text-[1.35rem] leading-[1.2] font-bold text-balance",
+          isLead && "lg:text-[2.5rem] lg:leading-[1.08] lg:tracking-tight"
+        )}
+      >
         <a href={`#read/${story.id}`} className="underline-offset-4 hover:underline">
           {story.title}
         </a>
       </h2>
       {story.summary && (
-        <p className={cn("text-base leading-normal", !story.summarised && "line-clamp-3")}>
+        <p
+          className={cn("text-base leading-normal", !story.summarised && "line-clamp-3", isLead && "lg:text-lg")}
+        >
           {story.summary}
         </p>
       )}
@@ -164,6 +173,27 @@ export function StoryCard({ story, surface, position }: Props) {
                   {story.n_items > story.items.length && (
                     <li className="text-xs text-muted-foreground">
                       and {story.n_items - story.items.length} more
+                    </li>
+                  )}
+                </ul>
+              </section>
+            )}
+
+            {story.thread && story.thread.stories.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h3 className="kicker text-sm text-kicker">More on this</h3>
+                <ul className="flex flex-col gap-2">
+                  {story.thread.stories.map((s) => (
+                    <li key={s.id} className="flex flex-col">
+                      <a href={`#read/${s.id}`} className="underline-offset-4 hover:underline">
+                        {s.title}
+                      </a>
+                      <span className="text-xs text-muted-foreground">{timeAgo(s.last_item_at)}</span>
+                    </li>
+                  ))}
+                  {story.thread.n_stories - 1 > story.thread.stories.length && (
+                    <li className="text-xs text-muted-foreground">
+                      and {story.thread.n_stories - 1 - story.thread.stories.length} more
                     </li>
                   )}
                 </ul>

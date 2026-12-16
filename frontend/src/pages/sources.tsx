@@ -30,7 +30,7 @@ export function Sources() {
       <p className="pb-3 text-sm text-muted-foreground">
         {active} sources polled, {failing} failing.
       </p>
-      <ul className="divide-y text-sm">
+      <ul className="broadsheet text-sm max-lg:divide-y lg:[--column:24rem]">
         {rows.map((s) => {
           const st = status(s)
           return (
