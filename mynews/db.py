@@ -317,6 +317,11 @@ MIGRATIONS = [
     ALTER TABLE concepts ADD COLUMN alt_checked_at TEXT;
     UPDATE concepts SET rated_at = NULL WHERE rated_at IS NOT NULL AND (wiki_fits = 0 OR wiki_url IS NULL);
     """,
+    # 13 — the name check now accepts British and American spellings alike: look again at the
+    # named articles it turned down
+    """
+    UPDATE concepts SET alt_checked_at = NULL WHERE wiki_alt IS NOT NULL AND wiki_fits = 0;
+    """,
 ]
 
 

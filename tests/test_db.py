@@ -67,3 +67,17 @@ def test_concepts_rated_before_the_article_suggestions_are_rated_again_if_their_
     migrate(conn)
     rated = {r[0]: r[1] for r in conn.execute("SELECT key, rated_at FROM concepts")}
     assert rated == {"fits": "x", "wrong": None, "none": None, "unrated": None}
+
+
+def test_named_articles_turned_down_before_the_spelling_rule_are_looked_up_again(monkeypatch):
+    conn = connect(":memory:")
+    monkeypatch.setattr("mynews.db.MIGRATIONS", MIGRATIONS[:12])
+    migrate(conn)
+    conn.executescript(
+        "INSERT INTO concepts (key, name, wiki_fits, wiki_alt, alt_checked_at) VALUES "
+        "('refused', 'Refused', 0, 'Other', 'x'), ('taken', 'Taken', NULL, 'Taken', 'x'), "
+        "('judged', 'Judged', 1, 'Judged', 'x'), ('plain', 'Plain', 0, NULL, NULL);")
+    monkeypatch.setattr("mynews.db.MIGRATIONS", MIGRATIONS)
+    migrate(conn)
+    checked = {r[0]: r[1] for r in conn.execute("SELECT key, alt_checked_at FROM concepts")}
+    assert checked == {"refused": None, "taken": "x", "judged": "x", "plain": None}

@@ -32,8 +32,14 @@ def title_url(title: str) -> str:
         "exsentences": 3, "inprop": "url", "redirects": 1, "format": "json", "formatversion": 2})
 
 
+def _spelling(word: str) -> str:
+    """British and American spellings alike: organised/organized, colour/color."""
+    word = re.sub(r"is(ation|ations|e|ed|es|er|ers|ing)$", r"iz\1", word)
+    return re.sub(r"our(s?)$", r"or\1", word) if len(word) > 4 else word
+
+
 def _words(text: str) -> str:
-    return " " + " ".join(re.sub(r"[^\w]+", " ", text.casefold()).split()) + " "
+    return " " + " ".join(_spelling(w) for w in re.sub(r"[^\w]+", " ", text.casefold()).split()) + " "
 
 
 def mentions(name: str, title: str, extract: str) -> bool:

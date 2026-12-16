@@ -582,6 +582,22 @@ def test_a_mention_must_be_whole_words():
     assert explain.mentions("Tariffs", "Tariff", "") and explain.mentions("GPUs", "Graphics processing unit", "(GPU)")
     assert not explain.mentions("C++", "C (programming language)", "C is a language.")
     assert not explain.mentions("Bus", "Bu", "")                                  # too short to be a plural
+    assert explain.mentions("Organised crime", "Organized crime", "")
+    assert explain.mentions("Colour theory", "", "In art, color theory is...")
+    assert explain.mentions("Behaviour shift", "Behavior shift", "")
+    assert not explain.mentions("Organised crime", "Organized religion", "")
+
+
+SPELLINGS = [("organise", "organize"), ("organisation", "organization"), ("organised", "organized"),
+             ("colour", "color"), ("behaviours", "behaviors"), ("realising", "realizing"),
+             ("tumour", "tumor"), ("optimiser", "optimizer"), ("prior", "prior"), ("rate", "rate")]
+
+
+@given(st.lists(st.sampled_from(SPELLINGS), min_size=1, max_size=4), st.text("ab ", max_size=6))
+def test_british_and_american_spellings_match_each_other(pairs, around):
+    british, american = " ".join(b for b, _ in pairs), " ".join(a for _, a in pairs)
+    assert explain.mentions(british, around + " " + american, "")
+    assert explain.mentions(american, "", british + " " + around)
 
 
 def alt_db(alt="Repurchase agreement"):
