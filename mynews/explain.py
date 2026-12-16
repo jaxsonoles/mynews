@@ -78,10 +78,10 @@ def cards(conn: sqlite3.Connection, names: list[str]) -> list[dict]:
 
     out = []
     for name in names:
-        row = conn.execute("SELECT wiki_title, wiki_extract, wiki_url FROM concepts WHERE key = ?",
+        row = conn.execute("SELECT wiki_title, wiki_extract, wiki_url, wiki_fits FROM concepts WHERE key = ?",
                            (concept_key(name),)).fetchone()
         wiki = None
-        if row and row["wiki_url"]:
+        if row and row["wiki_url"] and row["wiki_fits"] != 0:   # 0: the hit is about something else
             wiki = {"title": row["wiki_title"], "extract": row["wiki_extract"], "url": row["wiki_url"]}
         out.append({"name": name, "wiki": wiki, "video_url": video_url(name)})
     return out

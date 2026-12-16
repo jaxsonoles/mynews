@@ -302,6 +302,14 @@ MIGRATIONS = [
     ALTER TABLE llm_jobs ADD COLUMN served_by TEXT NOT NULL DEFAULT '';
     UPDATE llm_jobs SET model = 'opus' WHERE model = 'sonnet' AND status = 'queued';
     """,
+    # 11 — the Learn page: how hard each concept is for this reader, whether its Wikipedia
+    # hit is really about it, and the concepts the reader has marked as learned
+    """
+    ALTER TABLE concepts ADD COLUMN level INTEGER;
+    ALTER TABLE concepts ADD COLUMN wiki_fits INTEGER;
+    ALTER TABLE concepts ADD COLUMN rated_at TEXT;
+    ALTER TABLE concepts ADD COLUMN learned_at TEXT;
+    """,
 ]
 
 

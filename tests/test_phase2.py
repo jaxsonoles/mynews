@@ -103,7 +103,7 @@ def test_no_model_output_can_break_triage_or_touch_other_stories(data):
         assert r["triaged_at"] == iso(NOW)
         assert r["significance"] is None or 0 <= r["significance"] <= 10
         assert set(json.loads(r["signals"])) <= set(triage.SIGNAL_NAMES)
-        assert len(json.loads(r["concepts"])) <= 3 and len(r["brief"] or "") <= 600
+        assert len(json.loads(r["concepts"])) <= tuning.TRIAGE_CONCEPTS and len(r["brief"] or "") <= 600
     # Triage describes stories; nothing it says can hide one.
     assert all((r["muted"], r["mute_checked"]) == (0, 0) for r in rows.values())
 

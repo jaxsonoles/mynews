@@ -60,6 +60,11 @@ class IdeaIn(BaseModel):
     problem: str = Field(default="", max_length=400)
 
 
+class LearnedIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    learned: bool
+
+
 class EventIn(BaseModel):
     kind: str = Field(pattern=r"^(open|video|read)$")
     story_id: int
@@ -537,8 +542,17 @@ def create_app(cfg: Config | None = None) -> FastAPI:
     @app.get("/api/learn")
     def learn_page(conn: sqlite3.Connection = Depends(db)) -> dict:
         now = utcnow()
-        return {"concepts": learn.concepts(conn, now), "trends": learn.trends(conn, now),
-                "problems": learn.problem_matches(conn, now)}
+        week = learn.concepts(conn, now)
+        return {"concepts": week["learn"], "familiar": week["familiar"], "learned": learn.learned(conn),
+                "trends": learn.trends(conn, now), "problems": learn.problem_matches(conn, now)}
+
+    @app.put("/api/concepts/learned")
+    def concept_learned(body: LearnedIn, conn: sqlite3.Connection = Depends(db)) -> dict:
+        """Move a concept to the reader's shelf of things already learned, or back."""
+        if not learn.set_learned(conn, body.name, body.learned, utcnow()):
+            raise HTTPException(404, "no such concept")
+        conn.commit()
+        return {"learned": body.learned}
 
     @app.get("/api/signals")
     def signals(conn: sqlite3.Connection = Depends(db)) -> dict:

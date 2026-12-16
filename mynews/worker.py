@@ -158,7 +158,7 @@ def handlers(embedder: Embedder) -> dict[str, brain.Handler]:
             "baseline": ideas.Baseline(embedder), "ideate": ideas.Ideate(embedder),
             "obvious_check": ideas.ObviousCheck(), "brief": learn.Brief(),
             "judge_ideas": ideas.Judge(),
-            "profile_review": profile.Review()}
+            "profile_review": profile.Review(), "rate_concepts": learn.Rate()}
 
 
 _ranked = {"at": None, "newest_item": -1}
@@ -224,7 +224,7 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
                        ("mute checks", triage.plan_mute_check), ("idea baseline", ideas.plan_baseline),
                        ("ideas", ideas.plan_generation), ("obvious check", ideas.plan_obvious_check),
                        ("judging", ideas.plan_judging), ("brief", learn.plan_brief),
-                       ("profile review", profile.plan_review)):
+                       ("profile review", profile.plan_review), ("concept ratings", learn.plan_rating)):
         await step(f"plan {name}", lambda plan=plan: plan(conn, now))
     await step("prune", lambda: prune(conn, now))
     # Before the model call, which can take minutes: a notification should not wait on it.
