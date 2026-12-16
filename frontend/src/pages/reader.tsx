@@ -6,18 +6,28 @@ import { Kicker } from "@/components/kicker"
 import { Notice, StoryListSkeleton } from "@/components/story-list"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { useSetSaved, useVote } from "@/hooks/use-story-actions"
+import { useSetSaved, useStory, useVote } from "@/hooks/use-story-actions"
 import { api, type Block, type Reading } from "@/lib/api"
 import { laneLabel, SIGNAL_LABEL, timeAgo } from "@/lib/format"
+import { type Original, originalOf } from "@/lib/original"
+
+type Outlet = Reading["outlets"][number]
 
 /** A story as one article, in the same layout whoever published it. */
 export function Reader({ storyId, onClose }: { storyId: number; onClose: () => void }) {
-  const [item, setItem] = useState<number | null>(null)
+  const [picked, setPicked] = useState<Outlet | null>(null)
+  const item = picked?.item_id ?? null
+  const story = useStory(storyId)
   const reading = useQuery({
     queryKey: ["read", storyId, item],
     queryFn: () => api.read(storyId, item),
     staleTime: Infinity,
   })
+
+  // Known before the article arrives and when it never does: the original is on the open
+  // web, so it can be read even while this server is out of reach.
+  const original = originalOf(reading.data?.story ?? story.data, reading.data?.source, picked?.domain)
+  const onOpenOriginal = () => api.event("open", storyId, "reader", 0)
 
   // Time spent here is the one implicit signal worth having: it is sent once, on leaving.
   useEffect(() => {
@@ -35,15 +45,16 @@ export function Reader({ storyId, onClose }: { storyId: number; onClose: () => v
           <ArrowLeft />
           Back
         </Button>
-        {reading.data?.source && (
+        {original && (
           <Button variant="text" size="text" asChild>
             <a
-              href={reading.data.source.url}
+              href={original.url}
               target="_blank"
               rel="noreferrer"
-              onClick={() => api.event("open", storyId, "reader", 0)}
+              aria-label={`Open the original on ${original.domain}`}
+              onClick={onOpenOriginal}
             >
-              {reading.data.source.domain}
+              {original.domain}
               <ExternalLink />
             </a>
           </Button>
@@ -53,12 +64,33 @@ export function Reader({ storyId, onClose }: { storyId: number; onClose: () => v
         {reading.isPending ? (
           <StoryListSkeleton rows={4} />
         ) : reading.isError ? (
-          <Notice>Could not open this story. {reading.error.message}</Notice>
+          <>
+            <Notice>Could not open this story. {reading.error.message}</Notice>
+            <OriginalButton original={original} onOpen={onOpenOriginal} />
+          </>
         ) : (
-          <Article data={reading.data} item={item} onPick={setItem} />
+          <Article
+            data={reading.data}
+            item={item}
+            onPick={setPicked}
+            original={<OriginalButton original={original} onOpen={onOpenOriginal} />}
+          />
         )}
       </main>
     </div>
+  )
+}
+
+/** The way out when the text cannot be shown here: large, and where the text would be. */
+function OriginalButton({ original, onOpen }: { original: Original | null; onOpen: () => void }) {
+  if (!original) return null
+  return (
+    <Button asChild className="h-11 w-full text-base">
+      <a href={original.url} target="_blank" rel="noreferrer" onClick={onOpen}>
+        <span className="truncate">Open the original on {original.domain}</span>
+        <ExternalLink />
+      </a>
+    </Button>
   )
 }
 
@@ -66,10 +98,12 @@ function Article({
   data,
   item,
   onPick,
+  original,
 }: {
   data: Reading
   item: number | null
-  onPick: (id: number) => void
+  onPick: (outlet: Outlet) => void
+  original: React.ReactNode
 }) {
   const { story, source } = data
   const setSaved = useSetSaved()
@@ -143,18 +177,24 @@ function Article({
             <TextBlock key={i} block={b} />
           ))}
           {data.status === "partial" && (
-            <p className="text-sm text-muted-foreground">
-              Only this much is freely available from {source?.domain}. Try another outlet below, or
-              open the original.
-            </p>
+            <>
+              <p className="text-sm text-muted-foreground">
+                Only this much is freely available from {source?.domain}
+                {data.outlets.length > 1 ? ". Open the original, or try another outlet below." : "."}
+              </p>
+              {original}
+            </>
           )}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          The full text could not be read here
-          {story.summarised ? "; the summary above is what the model wrote from the headline and feed" : ""}.
-          Open the original, or try another outlet below.
-        </p>
+        <div className="flex flex-col gap-4 border-t pt-4">
+          <p className="text-sm text-muted-foreground">
+            The full text could not be read here
+            {story.summarised ? "; the summary above is what the model wrote from the headline and feed" : ""}.
+            {data.outlets.length > 1 && " Open the original, or try another outlet below."}
+          </p>
+          {original}
+        </div>
       )}
 
       {data.outlets.length > 1 && (
@@ -168,7 +208,7 @@ function Article({
                   key={o.item_id}
                   size="sm"
                   variant={o.item_id === current ? "secondary" : "outline"}
-                  onClick={() => onPick(o.item_id)}
+                  onClick={() => onPick(o)}
                 >
                   {o.domain}
                 </Button>
