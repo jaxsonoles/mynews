@@ -310,6 +310,13 @@ MIGRATIONS = [
     ALTER TABLE concepts ADD COLUMN rated_at TEXT;
     ALTER TABLE concepts ADD COLUMN learned_at TEXT;
     """,
+    # 12 — when the Wikipedia search found the wrong article (or none), the rating names the
+    # right one and it is looked up by title. Concepts already rated that way are rated again.
+    """
+    ALTER TABLE concepts ADD COLUMN wiki_alt TEXT;
+    ALTER TABLE concepts ADD COLUMN alt_checked_at TEXT;
+    UPDATE concepts SET rated_at = NULL WHERE rated_at IS NOT NULL AND (wiki_fits = 0 OR wiki_url IS NULL);
+    """,
 ]
 
 

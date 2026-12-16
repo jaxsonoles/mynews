@@ -5,6 +5,7 @@ Only the brief uses the model (one call a day). Everything else is counted from 
 triage already stored.
 """
 import json
+import re
 import sqlite3
 from collections import Counter
 from datetime import datetime, timedelta
@@ -228,8 +229,8 @@ RATE_SCHEMA = {
     "properties": {"items": {"type": "array", "items": {
         "type": "object",
         "properties": {"id": {"type": "integer"}, "level": {"type": "string", "enum": list(LEVELS)},
-                       "wiki_fits": {"type": "boolean"}},
-        "required": ["id", "level", "wiki_fits"]}}},
+                       "wiki_fits": {"type": "boolean"}, "better_article": {"type": "string"}},
+        "required": ["id", "level", "wiki_fits", "better_article"]}}},
     "required": ["items"],
 }
 RATE_SYSTEM = (
@@ -248,6 +249,9 @@ RATE_SYSTEM = (
     "the same thing (a synonym, the full form of an abbreviation, the usual name of the mechanism). "
     "False if it is about a broader field, another sense of the word or a merely related subject, "
     "and false when there is no article.\n"
+    "- better_article: when wiki_fits is false, the exact title of the English Wikipedia article about "
+    "this term, if you are confident it exists; otherwise an empty string. Never make one up: it "
+    "is looked up, and used only if that article names the term.\n"
     "If the reader has marked terms as already known, use them to judge what else they know.\n"
     "Return every id exactly once."
 )
@@ -289,15 +293,24 @@ class Rate:
             seen.add(cid)
             level = LEVELS.get(brain.as_enum(item.get("level"), tuple(LEVELS), ""))
             fits = item.get("wiki_fits")
-            row = conn.execute("SELECT key, wiki_title, wiki_url FROM concepts WHERE rowid = ?", (cid,)).fetchone()
+            row = conn.execute("SELECT key, wiki_title, wiki_url, alt_checked_at FROM concepts WHERE rowid = ?",
+                               (cid,)).fetchone()
             if row is None:
                 continue
             if not row["wiki_url"] or not isinstance(fits, bool):
                 fits = None
             elif concept_key(row["wiki_title"] or "") == row["key"]:
                 fits = True   # the article carries the concept's own name: no model can overrule that
-            conn.execute("UPDATE concepts SET level = ?, wiki_fits = ?, rated_at = ? WHERE rowid = ? "
-                         "AND rated_at IS NULL", (level, None if fits is None else int(fits), stamp, cid))
+            # Another article is worth a lookup only where the search hit is wrong or missing.
+            # Only once per concept: an article it named is judged here like any hit, never replaced.
+            alt = brain.as_str(item.get("better_article"), 200) \
+                if (fits is False or not row["wiki_url"]) and row["alt_checked_at"] is None else ""
+            if not alt or concept_key(alt) == concept_key(row["wiki_title"] or "") or re.search(r"[|#\[\]{}<>]", alt):
+                alt = None   # "|" would ask for several pages at once; the others cannot be in a title
+            conn.execute("UPDATE concepts SET level = ?, wiki_fits = ?, rated_at = ?, "
+                         "wiki_alt = coalesce(?, wiki_alt), alt_checked_at = CASE WHEN ? IS NULL "
+                         "THEN alt_checked_at END WHERE rowid = ? AND rated_at IS NULL",
+                         (level, None if fits is None else int(fits), stamp, alt, alt, cid))
         # Terms the model skipped are marked too, so they are not sent again forever.
         for cid in asked - seen:
             conn.execute("UPDATE concepts SET rated_at = ? WHERE rowid = ? AND rated_at IS NULL", (stamp, cid))

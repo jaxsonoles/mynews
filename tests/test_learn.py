@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from mynews import brain, learn, profile, rank, tuning
 from mynews.cluster import pack
 from mynews.timeutil import iso
+from mynews.triage import concept_key
 
 from .conftest import NOW, FakeEmbedder, add_source, memory_db
 
@@ -357,7 +358,10 @@ rate_junk = st.recursive(
 rate_like = st.fixed_dictionaries({"items": st.one_of(st.lists(st.one_of(rate_junk, st.fixed_dictionaries({
     "id": st.one_of(st.integers(-1, 7), st.booleans(), st.floats(), rate_junk),
     "level": st.one_of(st.sampled_from(["common", "insider", "specialist", "expert", "", "Specialist"]), rate_junk),
-    "wiki_fits": st.one_of(st.booleans(), rate_junk)})), max_size=12), rate_junk)})
+    "wiki_fits": st.one_of(st.booleans(), rate_junk),
+    "better_article": st.one_of(st.sampled_from(["Repurchase agreement", "Tariff", "tariff", "", "Git", "A|B"]),
+                                rate_junk)})),
+    max_size=12), rate_junk)})
 
 
 def rate(conn, data):
@@ -374,6 +378,10 @@ def test_no_model_output_can_break_the_rating_or_rate_a_term_it_was_not_shown(da
         assert rows[cid]["wiki_fits"] in (None, 0, 1)
     assert rows[1]["wiki_fits"] != 0        # an article titled with the concept's own name stays
     assert rows[5]["wiki_fits"] is None     # no article, nothing to fit
+    assert rows[1]["wiki_alt"] is None and rows[4]["wiki_alt"] is None   # its own article fits; not asked
+    for cid in RATE_ASKED:   # never the article it already has
+        alt = rows[cid]["wiki_alt"]
+        assert alt is None or (concept_key(alt) != concept_key(rows[cid]["wiki_title"] or "") and "|" not in alt)
 
 
 def test_the_rating_fuzz_reaches_the_storing_path():
@@ -439,3 +447,21 @@ def test_the_rating_is_told_what_the_reader_already_knows():
     learn.set_learned(conn, "Inflation", True, NOW)
     prompt = learn.Rate().build(conn, {"ids": [1, 2]})[0]
     assert '"Inflation"' in prompt.split("Terms:")[0] and "Pull request" in prompt
+
+
+def test_the_rating_names_another_article_only_where_the_hit_is_wrong_or_missing():
+    rows = rate(rate_world(), {"items": [
+        {"id": 1, "level": "common", "wiki_fits": False, "better_article": "Customs duty"},     # own title: fits
+        {"id": 2, "level": "insider", "wiki_fits": False, "better_article": "Git"},
+        {"id": 3, "level": "specialist", "wiki_fits": True, "better_article": "Interest rate"},  # it fits: no lookup
+        {"id": 5, "level": "specialist", "wiki_fits": False, "better_article": "  Flow   matching "}]})
+    assert [rows[i]["wiki_alt"] for i in (1, 2, 3, 5)] == [None, "Git", None, "Flow matching"]
+    conn = rate_world()
+    rows = rate(conn, {"items": [{"id": 2, "level": "insider", "wiki_fits": False,
+                                  "better_article": "distributed version control"}]})   # the hit it already has
+    assert rows[2]["wiki_alt"] is None
+    conn = rate_world()
+    conn.execute("UPDATE concepts SET alt_checked_at = ? WHERE rowid = 3", (iso(NOW),))   # named one already
+    rows = rate(conn, {"items": [{"id": 2, "level": "insider", "wiki_fits": False, "better_article": "Git|Linux"},
+                                 {"id": 3, "level": "specialist", "wiki_fits": False, "better_article": "Interest rate"}]})
+    assert rows[2]["wiki_alt"] is None and rows[3]["wiki_alt"] is None and rows[3]["wiki_fits"] == 0
