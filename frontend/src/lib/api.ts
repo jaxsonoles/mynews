@@ -1,7 +1,7 @@
 import { send } from "./http"
 
 export type Lane = "ai" | "labs" | "analysis" | "papers" | "code" | "world" | "ideas"
-export type Slot = "for-you" | "adjacent" | "outside" | "wildcard"
+export type Slot = "big" | "for-you" | "adjacent" | "outside" | "wildcard"
 
 export type StoryItem = {
   source: string
@@ -42,7 +42,18 @@ export type Story = {
   slot: Slot | null
   video_url: string
   items: StoryItem[]
+  /** Big stories only: how widely the event is covered, across every story about it. */
+  thread?: Thread
 }
+
+export type Thread = {
+  outlets: number
+  n_stories: number
+  stories: { id: number; title: string; last_item_at: string }[]
+}
+
+/** `big` is absent from copies saved before the big stories existed. */
+export type TopPage = { big?: Story[]; stories: Story[] }
 
 export type Block = { t: "p" | "h" | "li" | "q"; x: string }
 
@@ -116,7 +127,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 export const api = {
-  top: () => request<{ stories: Story[] }>("/api/top"),
+  top: () => request<TopPage>("/api/top"),
   recent: (lane: Lane | null, before: string | null) =>
     request<RecentPage>(`/api/recent${query({ lane, before, limit: 30 })}`),
   countAfter: (afterId: number, lane: Lane | null) =>

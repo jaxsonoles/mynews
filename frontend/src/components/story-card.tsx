@@ -29,7 +29,9 @@ export function StoryCard({ story, surface, position, lead: isLead = false }: Pr
           slot,
           lead?.domain,
           <time dateTime={story.published_at}>{timeAgo(story.published_at)}</time>,
-          story.n_domains > 1 && `${story.n_domains} outlets`,
+          story.thread
+            ? `${story.thread.outlets} outlets${story.thread.n_stories > 1 ? ` · ${story.thread.n_stories} stories` : ""}`
+            : story.n_domains > 1 && `${story.n_domains} outlets`,
           story.reliability === "unverified" && "Unverified source",
           ...story.signals.map((s) => SIGNAL_LABEL[s] ?? s),
         ]}
@@ -171,6 +173,27 @@ export function StoryCard({ story, surface, position, lead: isLead = false }: Pr
                   {story.n_items > story.items.length && (
                     <li className="text-xs text-muted-foreground">
                       and {story.n_items - story.items.length} more
+                    </li>
+                  )}
+                </ul>
+              </section>
+            )}
+
+            {story.thread && story.thread.stories.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h3 className="kicker text-sm text-kicker">More on this</h3>
+                <ul className="flex flex-col gap-2">
+                  {story.thread.stories.map((s) => (
+                    <li key={s.id} className="flex flex-col">
+                      <a href={`#read/${s.id}`} className="underline-offset-4 hover:underline">
+                        {s.title}
+                      </a>
+                      <span className="text-xs text-muted-foreground">{timeAgo(s.last_item_at)}</span>
+                    </li>
+                  ))}
+                  {story.thread.n_stories - 1 > story.thread.stories.length && (
+                    <li className="text-xs text-muted-foreground">
+                      and {story.thread.n_stories - 1 - story.thread.stories.length} more
                     </li>
                   )}
                 </ul>

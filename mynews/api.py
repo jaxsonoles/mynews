@@ -133,6 +133,17 @@ def story_json(conn: sqlite3.Connection, s: sqlite3.Row, slot: str | None = None
 STORY = "SELECT s.*, (SELECT 1 FROM saved WHERE story_id = s.id) AS saved FROM stories s "
 
 
+def thread_json(conn: sqlite3.Connection, s: sqlite3.Row) -> dict:
+    """How widely a big story is covered, and the other stories about the same thing."""
+    ids = [i for i in brain.json_list(s["thread"]) if isinstance(i, int)]
+    rows = conn.execute(
+        "SELECT id, title, last_item_at FROM stories WHERE id IN (SELECT value FROM json_each(?)) "
+        "AND merged_into IS NULL AND dismissed = 0 AND muted < 2 ORDER BY last_item_at DESC, id LIMIT ?",
+        (json.dumps(ids), tuning.BIG_THREAD_SHOWN)).fetchall()
+    return {"outlets": s["thread_outlets"], "n_stories": len(ids) + 1,
+            "stories": [{"id": r["id"], "title": r["title"], "last_item_at": r["last_item_at"]} for r in rows]}
+
+
 def idea_json(conn: sqlite3.Connection, r: sqlite3.Row) -> dict:
     stories = conn.execute(
         "SELECT s.id, s.title, (SELECT url FROM items WHERE story_id = s.id ORDER BY id LIMIT 1) AS url "
@@ -307,12 +318,19 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @app.get("/api/top")
     def top(conn: sqlite3.Connection = Depends(db)) -> dict:
+        """The big stories (the most covered, whoever they are for), then Top without them."""
+        now = utcnow()
+        big = []
+        for story_id in ranker.big(conn, now):
+            row = conn.execute(STORY + "WHERE s.id = ?", (story_id,)).fetchone()
+            if row is not None:
+                big.append(story_json(conn, row, "big") | {"thread": thread_json(conn, row)})
         out = []
-        for story_id, slot in ranker.top(conn, utcnow()):
+        for story_id, slot in ranker.top(conn, now, frozenset(s["id"] for s in big)):
             row = conn.execute(STORY + "WHERE s.id = ?", (story_id,)).fetchone()
             if row is not None:
                 out.append(story_json(conn, row, slot))
-        return {"stories": out}
+        return {"big": big, "stories": out}
 
     @app.put("/api/stories/{story_id}/vote")
     def vote(story_id: int, body: VoteIn, conn: sqlite3.Connection = Depends(db)) -> dict:

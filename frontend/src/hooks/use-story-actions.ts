@@ -1,8 +1,8 @@
 import { type InfiniteData, type QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { api, type RecentPage, type Story } from "@/lib/api"
+import { api, type RecentPage, type Story, type TopPage } from "@/lib/api"
 
-type Cached = InfiniteData<RecentPage> | { stories: Story[] } | undefined
+type Cached = InfiniteData<RecentPage> | TopPage | { stories: Story[] } | undefined
 type Change = (stories: Story[]) => Story[]
 
 const KEY = ["stories"]
@@ -19,7 +19,13 @@ export function useStory(id: number) {
     initialData: () =>
       client
         .getQueriesData<Cached>({ queryKey: KEY })
-        .flatMap(([, data]) => (!data ? [] : "pages" in data ? data.pages.flatMap((p) => p.stories) : data.stories))
+        .flatMap(([, data]) =>
+          !data
+            ? []
+            : "pages" in data
+              ? data.pages.flatMap((p) => p.stories)
+              : [...("big" in data ? (data.big ?? []) : []), ...data.stories]
+        )
         .find((s) => s.id === id),
   })
 }
@@ -55,6 +61,7 @@ function useStoryMutation<V>(run: (v: V) => Promise<unknown>, change: (v: V) => 
         if ("pages" in data) {
           return { ...data, pages: data.pages.map((p) => ({ ...p, stories: apply(p.stories) })) }
         }
+        if ("big" in data && data.big) return { ...data, big: apply(data.big), stories: apply(data.stories) }
         return { ...data, stories: apply(data.stories) }
       })
       return { before }

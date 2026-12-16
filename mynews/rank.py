@@ -8,11 +8,15 @@ the result is turned into a percentile.
 """
 import math
 import random
-from dataclasses import dataclass
+import re
+import unicodedata
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import tuning
+from . import trust, tuning
 
 
 def clamp01(x: float) -> float:
@@ -234,6 +238,138 @@ def assemble_top(cands: list[Candidate], seed: int, slots: int = tuning.TOP_SLOT
             taken.add(c.id)
             out.append((c.id, "wildcard"))
     return out[:slots]
+
+
+# --- The big stories --------------------------------------------------------
+#
+# One event is often spread over many stories: a launch, then its reviews, its system
+# card, the clouds that host it, a newsletter's take. Clustering rightly keeps those
+# apart, so no single story shows how widely the event is covered. A thread gathers
+# them back: two headlines belong to one thread when they are worded alike AND share a
+# name that is rare this week and is the rarest name in one of them. The name is what
+# makes it the same thing ("Skydive", "Astra"); a brand that appears everywhere
+# ("Google") links nothing, and a newsletter headline naming three launches links only
+# through its rarest one.
+
+_WORD = re.compile(r"\w+")
+
+
+def _words(title: str) -> list[str]:
+    return _WORD.findall(unicodedata.normalize("NFKC", title))
+
+
+def _is_term(word: str) -> bool:
+    return len(word) >= 3 and not word.isdigit()
+
+
+def names(titles: Iterable[str], caps: float = tuning.BIG_NAME_CAPS) -> frozenset[str]:
+    """Words (casefolded) written as names: capitalised in at least `caps` of their uses
+    after a headline's first word. Sentence-case outlets write ordinary words in lower
+    case, so only names stay capitalised everywhere."""
+    seen: Counter[str] = Counter()
+    upper: Counter[str] = Counter()
+    for title in titles:
+        for word in _words(title)[1:]:
+            if not _is_term(word):
+                continue
+            key = word.casefold()
+            seen[key] += 1
+            upper[key] += word[0].isupper()
+    return frozenset(w for w, n in seen.items() if upper[w] >= caps * n)
+
+
+def title_names(title: str, known: frozenset[str]) -> frozenset[str]:
+    """The known names in one headline, its first word included."""
+    return frozenset(w.casefold() for w in _words(title) if _is_term(w) and w.casefold() in known)
+
+
+def threads(story_of: Sequence[int], item_names: Sequence[frozenset[str]], vecs: np.ndarray,
+            max_df: float, min_cos: float = tuning.BIG_LINK_COS) -> dict[int, frozenset[int]]:
+    """For every story, the stories in its thread, itself included.
+
+    `story_of[i]`, `item_names[i]` and `vecs[i]` (a unit vector) describe one headline.
+    A name in more than `max_df` stories links nothing. Symmetric: if b is in a's thread,
+    a is in b's. Threads are not chained: a's neighbour's neighbour is not a's.
+    """
+    df: Counter[str] = Counter()
+    by_story: dict[int, set[str]] = {}
+    for sid, ns in zip(story_of, item_names):
+        by_story.setdefault(sid, set()).update(ns)
+    for ns in by_story.values():
+        df.update(ns)
+    usable = [frozenset(t for t in ns if df[t] <= max_df) for ns in item_names]
+    anchors = []
+    for ns in usable:
+        rarest = min((df[t] for t in ns), default=0)
+        anchors.append(frozenset(t for t in ns if df[t] == rarest))
+    index: dict[str, list[int]] = {}
+    for i, ns in enumerate(usable):
+        for t in ns:
+            index.setdefault(t, []).append(i)
+    out = {sid: {sid} for sid in by_story}
+    for t, rows in index.items():
+        if len(rows) < 2:
+            continue
+        sims = vecs[rows] @ vecs[rows].T
+        for a, b in zip(*np.nonzero(np.triu(sims >= min_cos, 1))):
+            i, j = rows[a], rows[b]
+            if story_of[i] != story_of[j] and (t in anchors[i] or t in anchors[j]):
+                out[story_of[i]].add(story_of[j])
+                out[story_of[j]].add(story_of[i])
+    return {sid: frozenset(m) for sid, m in out.items()}
+
+
+def reach(outlets: dict[int, dict[str, float]], members: Iterable[int],
+          half_life: float = tuning.BIG_HALF_LIFE_HOURS) -> tuple[float, int]:
+    """(weighted coverage, distinct outlets) of a thread.
+
+    `outlets[story]` maps each outlet that carried the story to the age in hours of its
+    newest headline there. An outlet counts once, by its trust tier, fading with the age
+    of its latest word on the thread.
+    """
+    newest: dict[str, float] = {}
+    for sid in members:
+        for domain, age in outlets.get(sid, {}).items():
+            newest[domain] = min(newest.get(domain, math.inf), max(age, 0.0))
+    return sum(trust.trust(d) * decay(age, half_life) for d, age in newest.items()), len(newest)
+
+
+@dataclass
+class BigCandidate:
+    id: int
+    lane: str
+    big: float                   # impact of the whole thread
+    impact: float                # impact of this story alone
+    muted: bool
+    thread: frozenset[int] = field(default_factory=frozenset)
+
+
+def assemble_big(cands: list[BigCandidate], hidden: set[int] = frozenset(),
+                 slots: dict[str, int] = tuning.BIG_SLOTS) -> list[int]:
+    """The biggest threads, one story each: the thread's own strongest story, so a
+    newsletter that names three launches never stands for any of them. The lead's lane
+    decides whether the thread takes a world slot or a tech one.
+
+    A thread the reader hid or voted down anywhere is left out. A muted story needs
+    overriding thread impact. No two picks share a thread.
+    """
+    live = {c.id: c for c in cands
+            if (not c.muted or c.big >= tuning.IMPACT_OVERRIDE) and not (c.thread | {c.id}) & hidden}
+    taken: set[int] = set()
+    picked: list[int] = []
+    left = dict(slots)
+    for c in sorted(live.values(), key=lambda c: (-c.big, -c.impact, c.id)):
+        if c.id in taken:
+            continue
+        lead = max((live[m] for m in c.thread | {c.id} if m in live and m not in taken),
+                   key=lambda m: (m.impact, -m.id))
+        group = "world" if lead.lane == "world" else "tech"
+        if left.get(group, 0) <= 0:
+            continue
+        taken |= {c.id, lead.id} | lead.thread
+        left[group] -= 1
+        picked.append(lead.id)
+    return picked
 
 
 def auc(scores: np.ndarray, labels: np.ndarray) -> float:

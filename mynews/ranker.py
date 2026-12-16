@@ -108,6 +108,60 @@ def _item_signals(conn: sqlite3.Connection, now: datetime):
     return {sid: trust.coverage(d) for sid, d in domains.items()}, points, recent
 
 
+def _thread_updates(conn: sqlite3.Connection, now: datetime, ids: list[int]) -> list[tuple]:
+    """(big, thread, thread outlets, story id) for each recent story.
+
+    Threads are found among the headlines of the last BIG_POOL_DAYS, so a launch from
+    five days ago still counts toward the follow-ups people are reading today.
+    """
+    cutoff = iso(now - timedelta(days=tuning.BIG_POOL_DAYS))
+    fresh = iso(now - timedelta(hours=6))
+    rows = conn.execute(
+        "SELECT i.story_id, i.title, i.domain, i.published_at, i.extra, i.vec, s.significance "
+        "FROM items i JOIN stories s ON s.id = i.story_id "
+        "WHERE i.published_at >= ? AND i.vec IS NOT NULL", (cutoff,)).fetchall()
+    known = rank.names(r["title"] for r in rows)
+    story_of, item_names, vecs = [], [], []
+    outlets: dict[int, dict[str, float]] = {}
+    points: dict[int, int] = {}
+    recent: dict[int, int] = {}
+    sig: dict[int, int] = {}
+    for r in rows:
+        v = unpack(r["vec"]).astype(np.float32)
+        norm = float(np.linalg.norm(v))
+        if len(v) != tuning.EMBED_DIM or norm == 0:
+            continue
+        sid = r["story_id"]
+        story_of.append(sid)
+        item_names.append(rank.title_names(r["title"], known))
+        vecs.append(v / norm)
+        age = max((now - parse(r["published_at"])).total_seconds() / 3600.0, 0.0)
+        seen = outlets.setdefault(sid, {})
+        seen[r["domain"]] = min(seen.get(r["domain"], age), age)
+        if r["published_at"] >= fresh:
+            recent[sid] = recent.get(sid, 0) + 1
+        if r["significance"] is not None:
+            sig[sid] = r["significance"]
+        extra = brain.json_dict(r["extra"])
+        for key in ("points", "upvotes", "likes"):
+            p = extra.get(key)
+            if isinstance(p, int) and not isinstance(p, bool) and p > points.get(sid, 0):
+                points[sid] = p
+    n_stories = len(outlets)
+    max_df = max(tuning.BIG_NAME_MIN_DF, tuning.BIG_NAME_MAX_SHARE * n_stories)
+    found = rank.threads(story_of, item_names, np.stack(vecs) if vecs else np.zeros((0, tuning.EMBED_DIM)),
+                         max_df)
+    out = []
+    for sid in ids:
+        members = found.get(sid, frozenset({sid}))
+        coverage, n_outlets = rank.reach(outlets, members)
+        sigs = [sig[m] for m in members if m in sig]
+        big = rank.impact(coverage, max((points.get(m, 0) for m in members), default=0),
+                          sum(recent.get(m, 0) for m in members), max(sigs) if sigs else None)
+        out.append((big, json.dumps(sorted(members - {sid})), n_outlets, sid))
+    return out
+
+
 def labels_for(rows, opened: set[int]) -> tuple[np.ndarray, np.ndarray]:
     """(label, weight) per story; weight 0 means no feedback. Explicit beats implicit."""
     y, w = np.zeros(len(rows)), np.zeros(len(rows))
@@ -204,6 +258,8 @@ def tick(conn: sqlite3.Connection, now: datetime) -> int:
                         entry, muted, r["id"]))
     conn.executemany("UPDATE stories SET relevance = ?, impact = ?, top_score = ?, match_entry = ?, "
                      "muted = ? WHERE id = ?", updates)
+    conn.executemany("UPDATE stories SET big = ?, thread = ?, thread_outlets = ? WHERE id = ?",
+                     _thread_updates(conn, now, [r["id"] for r in rows]))
     stats["scored"], stats["at"] = len(rows), iso(now)
     conn.execute("INSERT INTO kv (key, value) VALUES ('model_stats', ?) "
                  "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (json.dumps(stats),))
@@ -211,8 +267,24 @@ def tick(conn: sqlite3.Connection, now: datetime) -> int:
     return len(rows)
 
 
-def top(conn: sqlite3.Connection, now: datetime) -> list[tuple[int, str]]:
-    """Today's Top: (story id, slot label) in display order."""
+def big(conn: sqlite3.Connection, now: datetime) -> list[int]:
+    """The big stories, biggest first: one story for each of the most covered threads."""
+    cutoff = iso(now - timedelta(hours=tuning.RANK_WINDOW_HOURS))
+    cands = [rank.BigCandidate(r["id"], r["lane"], r["big"], r["impact"] or 0.0, bool(r["muted"]),
+                               frozenset(i for i in brain.json_list(r["thread"]) if isinstance(i, int)))
+             for r in conn.execute(
+                 "SELECT id, lane, big, impact, muted, thread FROM stories WHERE last_item_at >= ? "
+                 "AND big IS NOT NULL AND merged_into IS NULL AND dismissed = 0 AND vote >= 0 "
+                 "ORDER BY big DESC, id LIMIT 400", (cutoff,))]
+    hidden = {r[0] for r in conn.execute(
+        "SELECT id FROM stories WHERE (dismissed = 1 OR vote < 0) AND last_item_at >= ?",
+        (iso(now - timedelta(days=tuning.BIG_POOL_DAYS)),))}
+    return rank.assemble_big(cands, hidden)
+
+
+def top(conn: sqlite3.Connection, now: datetime, exclude: frozenset[int] = frozenset()) -> list[tuple[int, str]]:
+    """Today's Top: (story id, slot label) in display order. `exclude` is what the big
+    stories already show."""
     cutoff = iso(now - timedelta(hours=tuning.RANK_WINDOW_HOURS))
     base = (f"SELECT s.id, s.lane, s.top_score, s.relevance, s.impact, s.muted, {_VEC_COLS} "
             "FROM stories s WHERE s.last_item_at >= ? AND s.top_score IS NOT NULL "
@@ -221,7 +293,7 @@ def top(conn: sqlite3.Connection, now: datetime) -> list[tuple[int, str]]:
     seen: dict[int, rank.Candidate] = {}
     for order, limit in (("s.top_score DESC, s.id", 300), ("s.impact DESC, s.id", 150)):
         for r in conn.execute(base + f"ORDER BY {order} LIMIT ?", (cutoff, limit)):
-            if r["id"] in seen:
+            if r["id"] in seen or r["id"] in exclude:
                 continue
             seen[r["id"]] = rank.Candidate(r["id"], r["lane"], r["top_score"], r["relevance"],
                                            r["impact"], bool(r["muted"]), story_vec(r))
