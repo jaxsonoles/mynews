@@ -257,6 +257,45 @@ MIGRATIONS = [
     ALTER TABLE stories ADD COLUMN thread TEXT NOT NULL DEFAULT '[]';
     ALTER TABLE stories ADD COLUMN thread_outlets INTEGER NOT NULL DEFAULT 0;
     """,
+    # 9 — notifications to the phone
+    """
+    CREATE TABLE push_subscriptions (
+        id          INTEGER PRIMARY KEY,
+        endpoint    TEXT NOT NULL UNIQUE,
+        p256dh      TEXT NOT NULL,
+        auth        TEXT NOT NULL,
+        device      TEXT NOT NULL DEFAULT '',
+        created_at  TEXT NOT NULL,
+        last_ok_at  TEXT,
+        last_error  TEXT NOT NULL DEFAULT '',
+        fail_count  INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE pushes (
+        id          INTEGER PRIMARY KEY,
+        sent_at     TEXT NOT NULL,
+        test        INTEGER NOT NULL DEFAULT 0,
+        title       TEXT NOT NULL,
+        body        TEXT NOT NULL,
+        delivered   INTEGER NOT NULL DEFAULT 0,
+        failed      INTEGER NOT NULL DEFAULT 0,
+        error       TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX pushes_sent ON pushes (sent_at);
+    CREATE TABLE notifications (
+        id          INTEGER PRIMARY KEY,
+        key         TEXT NOT NULL UNIQUE,
+        kind        TEXT NOT NULL,
+        title       TEXT NOT NULL,
+        body        TEXT NOT NULL,
+        url         TEXT NOT NULL,
+        story_id    INTEGER,
+        created_at  TEXT NOT NULL,
+        status      TEXT NOT NULL DEFAULT 'pending',
+        push_id     INTEGER REFERENCES pushes (id)
+    );
+    CREATE INDEX notifications_status ON notifications (status, id);
+    CREATE INDEX notifications_story ON notifications (story_id);
+    """,
 ]
 
 

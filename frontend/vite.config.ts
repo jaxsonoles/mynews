@@ -43,7 +43,7 @@ export default defineConfig({
         // long as any tab stays open.
         skipWaiting: true,
         clientsClaim: true,
-        importScripts: ["offline.js"],
+        importScripts: ["offline.js", "push.js"],
         globPatterns: ["assets/*.{js,css}", "assets/source-serif-4-latin-wght-*.woff2"],
         navigateFallback: null,
         dontCacheBustURLsMatching: /^assets\//,

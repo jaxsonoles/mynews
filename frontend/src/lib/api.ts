@@ -258,3 +258,46 @@ export const learnApi = {
   brief: () => request<{ brief: DailyBrief | null }>("/api/brief"),
   learn: () => request<LearnData>("/api/learn"),
 }
+
+export type NotifyKind = "big" | "problem" | "idea" | "brief" | "system"
+
+export type NotifyPrefs = {
+  kinds: Record<NotifyKind, boolean>
+  quiet_start: number
+  quiet_end: number
+  tz: string
+}
+
+export type NotifySettings = {
+  /** Null when the server could not load its push key. */
+  public_key: string | null
+  prefs: NotifyPrefs
+  kinds: NotifyKind[]
+  devices: { device: string; created_at: string; last_ok_at: string | null; last_error: string; fail_count: number }[]
+  recent: {
+    id: number
+    kind: NotifyKind
+    title: string
+    body: string
+    url: string
+    created_at: string
+    status: "pending" | "sending" | "sent" | "dropped"
+    sent_at: string | null
+    delivered: number | null
+  }[]
+  last_push: { sent_at: string; test: number; delivered: number; failed: number; error: string } | null
+  limits: { per_day: number; gap_minutes: number }
+}
+
+export const notifyApi = {
+  settings: () => request<NotifySettings>("/api/notifications"),
+  subscribe: async (subscription: PushSubscriptionJSON) => {
+    await refusable(await send("/api/notifications/subscription", json("PUT", subscription)))
+  },
+  unsubscribe: (endpoint: string) =>
+    request<{ subscribed: boolean }>("/api/notifications/subscription", json("DELETE", { endpoint })),
+  setPrefs: (prefs: NotifyPrefs) => request<NotifyPrefs>("/api/notifications/prefs", json("PUT", prefs)),
+  test: async () => {
+    await refusable(await send("/api/notifications/test", { method: "POST" }))
+  },
+}

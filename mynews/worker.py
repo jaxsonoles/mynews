@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 import httpx
 
-from . import brain, explain, ideas, learn, merge, novelty, profile, ranker, reader, triage, tuning
+from . import brain, explain, ideas, learn, merge, notify, novelty, profile, ranker, reader, triage, tuning
 from .config import Config
 from .db import open_db
 from .embed import Embedder, FastEmbedder
@@ -144,6 +144,7 @@ def prune(conn: sqlite3.Connection, now: datetime) -> int:
         f"UNION SELECT story_id FROM events WHERE story_id IS NOT NULL AND {ranker.ENGAGED})",
         (old,)).rowcount
     reader.forget(conn, now)
+    notify.forget(conn, now)
     conn.execute("UPDATE llm_jobs SET payload = '{}' WHERE status != 'queued' AND created_at < ?", (old,))
     conn.execute("DELETE FROM merge_candidates WHERE status != 'pending' AND created_at < ?", (old,))
     conn.execute("INSERT INTO kv (key, value) VALUES ('pruned_on', ?) "
@@ -191,10 +192,11 @@ def rank_if_due(conn: sqlite3.Connection, now: datetime, force: bool = False) ->
 
 
 async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedder,
-                   now: datetime | None = None, caller: brain.Caller = brain.call) -> None:
+                   now: datetime | None = None, caller: brain.Caller = brain.call,
+                   sender: notify.Sender | None = None) -> None:
     """Everything after polling: score stories, fetch explainers and articles ahead, plan
-    model work, and spend at most one model call. Each step is independent; a failure
-    in one must not skip the rest."""
+    model work, send notifications, and spend at most one model call. Each step is
+    independent; a failure in one must not skip the rest."""
     now = now or utcnow()
 
     async def step(name: str, fn):
@@ -225,6 +227,12 @@ async def maintain(conn: sqlite3.Connection, fetcher: Fetcher, embedder: Embedde
                        ("profile review", profile.plan_review)):
         await step(f"plan {name}", lambda plan=plan: plan(conn, now))
     await step("prune", lambda: prune(conn, now))
+    # Before the model call, which can take minutes: a notification should not wait on it.
+    await step("plan notifications", lambda: notify.plan(conn, now))
+    if sender is not None:
+        sent = await step("notify", lambda: notify.deliver(conn, fetcher, sender, now))
+        if sent:
+            log.info("notification: %s", sent)
     # The CLI call blocks for seconds (minutes for the idea judge); keep it off the event loop.
     done = await step("model", lambda: asyncio.to_thread(
         brain.run_next, conn, handlers(embedder), now, caller))
@@ -252,6 +260,9 @@ async def run_forever(cfg: Config) -> None:
     if profile.seed(conn, cfg.profile_seed, utcnow()):
         log.info("profile seeded from %s", cfg.profile_seed)
     embedder = FastEmbedder(cfg.model_cache)
+    sender = notify.try_sender(cfg.push_key, cfg.push_contact)
+    if notify.recover(conn):
+        log.warning("a notification cut off by the last shutdown will be sent again")
     async with httpx.AsyncClient(headers={"User-Agent": cfg.user_agent}, timeout=25,
                                  follow_redirects=True) as client:
         fetcher = Fetcher(client)
@@ -264,5 +275,5 @@ async def run_forever(cfg: Config) -> None:
                     log.warning("failed sources: %s", bad)
             except Exception:
                 log.exception("cycle failed")
-            await maintain(conn, fetcher, embedder)
+            await maintain(conn, fetcher, embedder, sender=sender)
             await asyncio.sleep(tuning.WORKER_TICK_SECONDS)

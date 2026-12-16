@@ -26,7 +26,7 @@ class NoNetwork:
 
 
 _shared: dict = {}
-_TABLES = ("briefs", "idea_baseline", "idea_stories", "ideas", "articles", "merge_candidates", "concepts", "profile_entries",
+_TABLES = ("notifications", "pushes", "push_subscriptions", "briefs", "idea_baseline", "idea_stories", "ideas", "articles", "merge_candidates", "concepts", "profile_entries",
            "llm_jobs", "kv", "events", "saved", "items", "stories", "sources")
 
 
@@ -40,7 +40,8 @@ def make(stories: list[tuple[int, str]]):
         tmp = tempfile.TemporaryDirectory()
         cfg = Config(db_path=Path(tmp.name) / "t.db", sources_path=Path("x"),
                      profile_seed=Path("x"), model_cache=Path("x"),
-                     frontend_dist=Path(tmp.name) / "none", host="127.0.0.1", port=0, user_agent="t")
+                     frontend_dist=Path(tmp.name) / "none", host="127.0.0.1", port=0, user_agent="t",
+                     push_key=Path(tmp.name) / "vapid.pem", push_contact="mailto:t@example.com")
         client = TestClient(create_app(cfg))
         client.__enter__()          # run the app's lifespan once, for the reader's fetcher
         client.tmp = tmp            # tests reach the database through client.tmp.name
@@ -501,3 +502,59 @@ def test_an_idea_of_your_own_is_accepted_listed_and_refused_twice():
     assert client.post("/api/ideas", json={"title": "No description"}).status_code == 422
     assert client.post("/api/ideas", json=mine | {"title": "x" * 121}).status_code == 422
     assert client.post("/api/ideas", json=mine | {"title": "   "}).status_code == 409
+
+
+def _subscription(endpoint="https://fcm.googleapis.com/fcm/send/abc"):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from py_vapid.utils import b64urlencode
+    public = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    return {"endpoint": endpoint, "keys": {"p256dh": b64urlencode(public), "auth": b64urlencode(b"0123456789abcdef")}}
+
+
+def test_a_device_subscribes_once_and_can_leave():
+    client = make([])
+    key = client.get("/api/notifications").json()["public_key"]
+    assert len(key) == 87                      # base64url of a 65-byte P-256 point
+    sub = _subscription()
+    for _ in range(2):
+        r = client.put("/api/notifications/subscription", json=sub, headers={"User-Agent": "x (iPhone; y)"})
+        assert r.status_code == 200
+    devices = client.get("/api/notifications").json()["devices"]
+    assert [d["device"] for d in devices] == ["iPhone"]
+    assert client.request("DELETE", "/api/notifications/subscription", json={"endpoint": sub["endpoint"]}).status_code == 200
+    assert client.get("/api/notifications").json()["devices"] == []
+    assert client.get("/api/notifications").json()["public_key"] == key    # the key pair is kept
+
+
+@pytest.mark.parametrize("change", [
+    {"endpoint": "https://evil.example/push"},
+    {"endpoint": "http://fcm.googleapis.com/fcm/send/x"},
+    {"keys": {"p256dh": "short", "auth": "AAAAAAAAAAAAAAAAAAAAAA"}},
+])
+def test_a_subscription_that_is_not_a_real_push_service_is_refused(change):
+    client = make([])
+    r = client.put("/api/notifications/subscription", json=_subscription() | change)
+    assert r.status_code in (400, 422)
+    assert client.get("/api/notifications").json()["devices"] == []
+
+
+def test_notification_settings_round_trip_and_refuse_an_unknown_zone():
+    client = make([])
+    body = {"kinds": {"big": True, "problem": False, "idea": True, "brief": False, "system": True},
+            "quiet_start": 23, "quiet_end": 6, "tz": "America/Chicago"}
+    assert client.put("/api/notifications/prefs", json=body).json() == body
+    assert client.get("/api/notifications").json()["prefs"] == body
+    assert client.put("/api/notifications/prefs", json=body | {"tz": "Mars/Base"}).status_code == 400
+    assert client.put("/api/notifications/prefs", json=body | {"quiet_start": 24}).status_code == 422
+
+
+def test_a_test_notification_needs_a_device_and_is_left_for_the_worker():
+    client = make([])
+    assert client.post("/api/notifications/test").status_code == 409
+    client.put("/api/notifications/subscription", json=_subscription())
+    assert client.post("/api/notifications/test").status_code == 202
+    conn = open_db(Path(client.tmp.name) / "t.db")
+    assert conn.execute("SELECT kind, status FROM notifications").fetchall()[0][:] == ("test", "pending")
+    assert conn.execute("SELECT count(*) FROM pushes").fetchone()[0] == 0     # the API sends nothing

@@ -11,11 +11,11 @@ from typing import Iterator
 from urllib.parse import quote_plus
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import brain, explain, ideas, learn, merge, profile, ranker, reader, trust, tuning
+from . import brain, explain, ideas, learn, merge, notify, profile, ranker, reader, trust, tuning
 from .config import Config, load
 from .db import connect, open_db
 from .fetch import Fetcher
@@ -66,6 +66,28 @@ class EventIn(BaseModel):
     surface: str = Field(default="", max_length=20)
     position: int | None = Field(default=None, ge=0)
     seconds: int | None = Field(default=None, ge=0, le=86_400)   # for "read": time spent in the reader
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=200)
+
+
+class PushSubscriptionIn(BaseModel):
+    """What the browser's PushSubscription.toJSON() gives."""
+    endpoint: str = Field(max_length=1000)
+    keys: PushKeys
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(max_length=1000)
+
+
+class NotifyPrefsIn(BaseModel):
+    kinds: dict[str, bool]
+    quiet_start: int = Field(ge=0, le=23)
+    quiet_end: int = Field(ge=0, le=23)
+    tz: str = Field(max_length=64)
 
 
 def encode_cursor(sort_ts: str, story_id: int) -> str:
@@ -180,6 +202,9 @@ def touch_ranking(conn: sqlite3.Connection) -> None:
 def create_app(cfg: Config | None = None) -> FastAPI:
     cfg = cfg or load()
     open_db(cfg.db_path).close()  # run migrations once, up front
+    # Only the public half is used here: the browser needs it to subscribe.
+    sender = notify.try_sender(cfg.push_key, cfg.push_contact)
+    push_key = sender.public_key if sender else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -411,6 +436,62 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             "pause_reason": brain.pause_reason(conn) if paused else "",
             "learning": json.loads(stats[0]) if stats else None,
         }
+
+    @app.get("/api/notifications")
+    def notifications(conn: sqlite3.Connection = Depends(db)) -> dict:
+        """Settings, the devices that receive, and what was sent or held lately."""
+        devices = conn.execute("SELECT device, created_at, last_ok_at, last_error, fail_count "
+                               "FROM push_subscriptions ORDER BY id").fetchall()
+        recent = conn.execute(
+            "SELECT n.id, n.kind, n.title, n.body, n.url, n.created_at, n.status, p.sent_at, p.delivered "
+            "FROM notifications n LEFT JOIN pushes p ON p.id = n.push_id "
+            "WHERE n.kind != 'test' ORDER BY n.id DESC LIMIT 30").fetchall()
+        last = conn.execute("SELECT sent_at, test, delivered, failed, error FROM pushes "
+                            "ORDER BY id DESC LIMIT 1").fetchone()
+        return {"public_key": push_key, "prefs": notify.load_prefs(conn).as_json(),
+                "kinds": list(notify.KINDS), "devices": [dict(d) for d in devices],
+                "recent": [dict(r) for r in recent], "last_push": dict(last) if last else None,
+                "limits": {"per_day": tuning.NOTIFY_DAILY_CAP, "gap_minutes": tuning.NOTIFY_MIN_GAP_MINUTES}}
+
+    @app.put("/api/notifications/subscription")
+    def push_subscribe(body: PushSubscriptionIn, request: Request,
+                       conn: sqlite3.Connection = Depends(db)) -> dict:
+        if push_key is None:
+            raise HTTPException(503, "notifications are not set up on the server: see the API log")
+        if not notify.endpoint_ok(body.endpoint):
+            raise HTTPException(400, "not a push service this app sends to")
+        if not notify.key_ok(body.keys.p256dh, 65) or not notify.key_ok(body.keys.auth, 16):
+            raise HTTPException(400, "malformed subscription keys")
+        notify.subscribe(conn, body.endpoint, body.keys.p256dh, body.keys.auth,
+                         notify.device_name(request.headers.get("user-agent", "")), utcnow())
+        conn.commit()
+        return {"subscribed": True}
+
+    @app.delete("/api/notifications/subscription")
+    def push_unsubscribe(body: PushEndpoint, conn: sqlite3.Connection = Depends(db)) -> dict:
+        conn.execute("DELETE FROM push_subscriptions WHERE endpoint = ?", (body.endpoint,))
+        conn.commit()
+        return {"subscribed": False}
+
+    @app.put("/api/notifications/prefs")
+    def push_prefs(body: NotifyPrefsIn, conn: sqlite3.Connection = Depends(db)) -> dict:
+        tz = notify.valid_tz(body.tz)
+        if tz is None:
+            raise HTTPException(400, "unknown time zone")
+        prefs = notify.Prefs(frozenset(k for k in notify.KINDS if body.kinds.get(k, False)),
+                             body.quiet_start, body.quiet_end, tz)
+        notify.save_prefs(conn, prefs)
+        conn.commit()
+        return prefs.as_json()
+
+    @app.post("/api/notifications/test", status_code=202)
+    def push_test(conn: sqlite3.Connection = Depends(db)) -> dict:
+        """The worker sends it on its next pass: this app makes no push requests."""
+        if not conn.execute("SELECT 1 FROM push_subscriptions").fetchone():
+            raise HTTPException(409, "no device is subscribed")
+        notify.ask_for_test(conn, utcnow())
+        conn.commit()
+        return {"queued": True}
 
     @app.get("/api/ideas")
     def list_ideas(conn: sqlite3.Connection = Depends(db)) -> dict:
