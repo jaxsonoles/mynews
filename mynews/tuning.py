@@ -53,7 +53,11 @@ WORKER_TICK_SECONDS = 30
 # Model budget. These calls share the owner's interactive Claude limits, so the
 # caps are deliberately low; raise them only from the ledger in `llm_jobs`.
 LLM_FAST = "haiku"
-LLM_STRONG = "sonnet"
+# Opus since 2026-12-16 (Sonnet before): ideas, their review, the brief and the profile review.
+LLM_STRONG = "opus"
+# Used when a model is busy (by the CLI, within the call) or refused for a usage limit (by
+# brain.run_next, on the next attempt). The call still counts against the queued model's cap.
+LLM_FALLBACK = {LLM_STRONG: "sonnet"}
 # Strong: the kinds' own caps add up to 7 (2 idea runs, up to 3 judgings, 1 brief, 1 profile
 # review), one more than this. This shared cap is the one that holds: the last job waits a day.
 LLM_DAILY_CAP = {LLM_FAST: 80, LLM_STRONG: 6}

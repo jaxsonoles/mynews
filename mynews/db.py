@@ -296,6 +296,12 @@ MIGRATIONS = [
     CREATE INDEX notifications_status ON notifications (status, id);
     CREATE INDEX notifications_story ON notifications (story_id);
     """,
+    # 10 — the strong tier moved from Sonnet to Opus, with Sonnet as its fallback. Record which
+    # model answered; a Sonnet job still waiting would otherwise have no budget and never run.
+    """
+    ALTER TABLE llm_jobs ADD COLUMN served_by TEXT NOT NULL DEFAULT '';
+    UPDATE llm_jobs SET model = 'opus' WHERE model = 'sonnet' AND status = 'queued';
+    """,
 ]
 
 
