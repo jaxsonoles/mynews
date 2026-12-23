@@ -10,8 +10,8 @@ EMBED_DIM = 384
 
 # Story clustering: average linkage with a Gaussian time kernel.
 # Calibrated 2026-12-15 with spikes/calibrate_cluster.py on 967 real headlines and
-# 791 model-labelled pairs (tests/fixtures/headlines.*); docs/PLAN.md §12c has the
-# table. Headline embeddings cannot give precision and recall at once, so merging
+# 791 model-labelled pairs (tests/fixtures/headlines.*); the spike's `report` step prints
+# the table. Headline embeddings cannot give precision and recall at once, so merging
 # is split in two:
 #   score >= CLUSTER_JOIN            join now (measured pair precision 0.95)
 #   CLUSTER_REVIEW <= score < JOIN   stay separate, and ask the model whether to merge
@@ -67,7 +67,7 @@ LLM_DAILY_CAP = {LLM_FAST: 86, LLM_STRONG: 6}
 LLM_PAUSE_HOURS_LIMIT = 3.0   # after a usage-limit message
 LLM_PAUSE_HOURS_AUTH = 12.0   # after a login problem: needs a human
 
-# Ranking. Starting values from docs/PLAN.md §6; none are calibrated yet.
+# Ranking. Starting values; none are calibrated yet.
 RANK_WINDOW_HOURS = 72.0          # stories scored for Top
 RANK_MIN_GAP_SECONDS = 60         # after new items arrive
 RANK_MAX_GAP_SECONDS = 300        # with nothing new: time decay alone moves scores slowly

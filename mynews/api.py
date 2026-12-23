@@ -213,7 +213,7 @@ def create_app(cfg: Config | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # The reader is the API's only outbound traffic: fetching an article the owner opened.
+        # The reader is the API's only outbound traffic: fetching an article the reader opened.
         async with httpx.AsyncClient(headers={"User-Agent": cfg.user_agent}, timeout=20,
                                      follow_redirects=True) as client:
             app.state.fetcher = Fetcher(client)

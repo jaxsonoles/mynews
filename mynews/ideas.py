@@ -2,8 +2,7 @@
 
 Two strong-model calls a day generate ideas through different lenses, and a
 separate call judges them. The design follows what the research says about
-model-generated ideas (docs/PLAN.md §8), and what review of the first live run
-showed (§12e):
+model-generated ideas, and what review of the first live run showed:
 
 - Ideas collapse onto the obvious unless pushed apart. Generation must return its
   drafts with an obviousness estimate for each, and the code (not the prompt) drops
