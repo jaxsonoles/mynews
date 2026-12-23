@@ -54,7 +54,9 @@ WORKER_TICK_SECONDS = 30
 # caps are deliberately low; raise them only from the ledger in `llm_jobs`.
 LLM_FAST = "haiku"
 # Opus since 2026-12-16 (Sonnet before): ideas, their review, the brief and the profile review.
-LLM_STRONG = "opus"
+# The full id since 2026-12-23, not the `opus` alias: the CLI (2.1.348) still resolved the alias
+# to claude-opus-5-5 a day after 5.6 was out. Move this by hand when the next one lands.
+LLM_STRONG = "claude-opus-5-6"
 # Used when a model is busy (by the CLI, within the call) or refused for a usage limit (by
 # brain.run_next, on the next attempt). The call still counts against the queued model's cap.
 LLM_FALLBACK = {LLM_STRONG: "sonnet"}
