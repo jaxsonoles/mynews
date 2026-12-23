@@ -454,6 +454,48 @@ def test_the_model_that_wrote_the_answer_is_recorded():
 def test_any_model_usage_gives_a_short_string(value):
     res = brain.interpret(0, envelope(structured_output={}, modelUsage=value), "")
     assert isinstance(res.served_by, str) and len(res.served_by) <= 80
+    asked = brain.interpret(0, envelope(structured_output={}, modelUsage=value), "", ("opus", ""))
+    assert isinstance(asked.served_by, str) and len(asked.served_by) <= 80
+
+
+def test_a_search_helper_that_writes_more_is_not_the_model_that_answered():
+    # Job 779 on 2026-12-23: a review asked of Opus 5.6, whose web searches ran on Haiku.
+    usage = {"claude-haiku-5-5": {"outputTokens": 9000}, "claude-opus-5-6": {"outputTokens": 3900}}
+    out = envelope(structured_output={}, modelUsage=usage)
+    assert brain.interpret(0, out, "", ("claude-opus-5-6", "sonnet")).served_by == "claude-opus-5-6"
+    assert brain.interpret(0, out, "", ("opus", "sonnet")).served_by == "claude-opus-5-6"   # an alias
+    # The model asked for wrote nothing and the fallback did: the fallback answered.
+    usage = {"claude-haiku-5-5": {"outputTokens": 9000}, "claude-sonnet-5-5": {"outputTokens": 40},
+             "claude-opus-5-6": {"outputTokens": 0}}
+    out = envelope(structured_output={}, modelUsage=usage)
+    assert brain.interpret(0, out, "", ("claude-opus-5-6", "sonnet")).served_by == "claude-sonnet-5-5"
+    # Neither is there: as before, whoever wrote the most.
+    assert brain.interpret(0, out, "", ("gpt", "")).served_by == "claude-haiku-5-5"
+
+
+@given(st.dictionaries(st.sampled_from(["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-6", "x"]),
+                       st.integers(0, 10**6), max_size=4),
+       st.sampled_from(["claude-opus-5-6", "opus", "sonnet", "haiku"]))
+def test_the_model_asked_for_is_named_whenever_it_wrote_anything(wrote, want):
+    usage = {name: {"outputTokens": n} for name, n in wrote.items()}
+    out = envelope(structured_output={}, modelUsage=usage)
+    named = brain.interpret(0, out, "", (want, "")).served_by
+    if any(want in name and n > 0 for name, n in wrote.items()):
+        assert want in named
+    else:   # without it, asking changes nothing
+        assert named == brain.interpret(0, out, "").served_by
+
+
+def test_call_tells_interpret_which_model_it_asked(monkeypatch):
+    usage = {"claude-haiku-5-5": {"outputTokens": 900}, "claude-opus-5-6": {"outputTokens": 30}}
+
+    class Proc:
+        returncode, stderr = 0, ""
+        stdout = envelope(structured_output={"a": 1}, modelUsage=usage)
+
+    monkeypatch.setattr(brain.subprocess, "run", lambda *a, **k: Proc())
+    assert brain.call("p", "sys", {}, "claude-opus-5-6").served_by == "claude-opus-5-6"
+    assert brain.call("p", "sys", {}, tuning.LLM_FAST).served_by == "claude-haiku-5-5"
 
 
 def scripted(outcomes, asked):

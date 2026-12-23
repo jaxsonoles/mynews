@@ -81,22 +81,30 @@ def _loads_object(text: str) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
-def _served_by(envelope: dict) -> str:
-    """The model that did the work. `modelUsage` also lists the CLI's own small side calls,
-    so it is the entry that wrote the most."""
+def _served_by(envelope: dict, asked: tuple[str, ...] = ()) -> str:
+    """The model that did the work. `modelUsage` also lists the CLI's own side calls, and a
+    web search runs on a small model that can out-write the reviewer (it did on the first
+    Opus 5.6 review: 2026-12-23, job 779, recorded as Haiku). So it is the model that was
+    asked for when that one wrote anything, then its fallback; only without either is it
+    the entry that wrote the most."""
     usage = envelope.get("modelUsage")
     if not isinstance(usage, dict):
         return ""
+    wrote = {name: _int(u.get("outputTokens")) if isinstance(u, dict) else 0 for name, u in usage.items()}
+    for want in asked:
+        for name, out in wrote.items():
+            if want and want in name and out > 0:
+                return as_str(name, 80)
     best, most = "", -1
-    for name, u in usage.items():
-        out = _int(u.get("outputTokens")) if isinstance(u, dict) else 0
+    for name, out in wrote.items():
         if out > most:
             best, most = name, out
     return as_str(best, 80)
 
 
-def interpret(returncode: int, stdout: str, stderr: str) -> BrainResult:
-    """Turn whatever the CLI printed into a result. Raises only BrainError or BrainPaused."""
+def interpret(returncode: int, stdout: str, stderr: str, asked: tuple[str, ...] = ()) -> BrainResult:
+    """Turn whatever the CLI printed into a result. Raises only BrainError or BrainPaused.
+    `asked` is the model the call named and then its fallback, for `served_by`."""
     envelope = _loads_object(stdout)
     if envelope is None:
         raise _classify(f"{stdout.strip()} {stderr.strip()}".strip() or f"exit {returncode}")
@@ -117,7 +125,7 @@ def interpret(returncode: int, stdout: str, stderr: str) -> BrainResult:
                       + _int(usage.get("cache_read_input_tokens"))),
         output_tokens=_int(usage.get("output_tokens")),
         duration_ms=_int(envelope.get("duration_ms")),
-        served_by=_served_by(envelope),
+        served_by=_served_by(envelope, asked),
     )
 
 
@@ -158,7 +166,7 @@ def call(prompt: str, system: str, schema: dict, model: str, tools: str = "",
         raise BrainPaused(f"cannot run claude: {e}", tuning.LLM_PAUSE_HOURS_AUTH, auth=True) from None
     except OSError as e:
         raise BrainError(f"could not start claude: {e}") from None
-    return interpret(proc.returncode, proc.stdout, proc.stderr)
+    return interpret(proc.returncode, proc.stdout, proc.stderr, (model, fallback or ""))
 
 
 # --- queue and ledger ------------------------------------------------------
