@@ -322,6 +322,11 @@ MIGRATIONS = [
     """
     UPDATE concepts SET alt_checked_at = NULL WHERE wiki_alt IS NOT NULL AND wiki_fits = 0;
     """,
+    # 14 — the strong tier is asked for by its full id (claude-opus-5-6), because the `opus`
+    # alias still meant 5.5. A job still queued for `opus` would have no budget and never run.
+    """
+    UPDATE llm_jobs SET model = 'claude-opus-5-6' WHERE model = 'opus' AND status = 'queued';
+    """,
 ]
 
 
