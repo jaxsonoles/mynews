@@ -95,7 +95,7 @@ is derived from the class. Do not let the model supply any of these directly.
 | `mynews/triage.py` | model triage of the shortlist; mute confirmation |
 | `mynews/explain.py` | concept cards: Wikipedia summary and video search link |
 | `mynews/reader.py` | in-app reading: extract an article to plain blocks, pick the best outlet, cache it |
-| `mynews/ideas.py` | idea generation (two lenses), the sceptical judge, crowdedness, lifecycle, brief |
+| `mynews/ideas.py` | idea generation (four lenses, two a day), the sceptical judge, crowdedness, lifecycle, brief |
 | `mynews/learn.py` | the daily brief (one strong call); concept ratings (fast model) and the learned shelf; the counted Learn views: concepts hardest first, signal trends, news matching your open problems |
 | `mynews/notify.py` | notifications: what is worth telling (no model), the schedule, Web Push to the phone |
 | `mynews/novelty.py` | prior-art searches for an idea, with a log of every query |
@@ -146,7 +146,7 @@ is derived from the class. Do not let the model supply any of these directly.
   behaves differently from a refusal.
 - Text the model wrote to be read goes through `brain.as_prose`, which never cuts inside
   a word; `as_str` is for names and ids.
-- Secrets in `.env` (gitignored); `.env.example` documents every key.
+- Settings and secrets come from the environment; `mynews/config.py` lists every key.
 - `profile.seed.yaml` is the first-run seed only. After that the profile lives in
   the database and is edited in the app; the model proposes changes as diffs and
   never rewrites it silently.

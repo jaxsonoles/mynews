@@ -1,4 +1,4 @@
-"""env -> Config. Nothing else reads os.environ."""
+"""env -> Config. Nothing else reads settings from os.environ."""
 import os
 from dataclasses import dataclass
 from pathlib import Path

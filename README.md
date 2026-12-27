@@ -17,7 +17,7 @@ to sit behind a private network such as Tailscale.
 
 | Top (desktop) | Ideas (desktop) | Top (phone) |
 |---|---|---|
-| ![The Top tab on a desktop: the daily brief beside ranked stories](docs/screenshots/top-desktop.png) | ![The Ideas tab: a reviewed project idea with its scores and prior-art search](docs/screenshots/ideas-desktop.png) | ![The Top tab on a phone](docs/screenshots/top-mobile.png) |
+| ![The Top tab on a desktop: the daily brief beside ranked stories](docs/screenshots/top-desktop.png) | ![The Ideas tab: a reviewed project idea with its fit score](docs/screenshots/ideas-desktop.png) | ![The Top tab on a phone](docs/screenshots/top-mobile.png) |
 
 *Screenshots use real headlines from public feeds on the day they were taken. The
 summaries, brief and ideas in them are demo data written for the screenshots, not model
@@ -126,11 +126,12 @@ uv run python -m mynews doctor    # counts and source health
 
 `profile.seed.yaml` is read once, on the worker's first start, into the database; after
 that the profile is edited in the app. Settings come from environment variables read in
-`mynews/config.py`: `MYNEWS_DATA` (default `data/`), `MYNEWS_PORT`, `MYNEWS_HOST`, and
+`mynews/config.py`: `MYNEWS_DATA` (default `data/`), `MYNEWS_PORT`, `MYNEWS_HOST`,
 `MYNEWS_PUSH_CONTACT` (a `mailto:` address the push services can reach you at), and
 `MYNEWS_USER_AGENT`. Set the last one to include a contact URL, for example
 `MyNews/0.1 (https://your-site.example; feed reader)`: Wikipedia, which the Learn tab
-uses for explanations, refuses the default value with HTTP 403.
+uses for explanations, refuses the default value with HTTP 403. The systemd units read these from
+`~/.config/mynews/env`.
 
 To run it as a service, copy `deploy/*.service` to `~/.config/systemd/user/`, set
 `WorkingDirectory` to your checkout, enable both units, and publish the API privately,
