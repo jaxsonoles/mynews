@@ -1,5 +1,5 @@
 // Imported by the generated service worker (see vite.config.ts): notifications sent by
-// the worker on homeserver (mynews/notify.py), relayed by the phone's push service.
+// the worker on the server (mynews/notify.py), relayed by the phone's push service.
 
 /** A path in this app, or the front page. A notification can never open another site. */
 function inApp(url) {

@@ -4,7 +4,7 @@ Two layers:
 - `call` runs one `claude -p` on subscription auth and returns sanitised JSON.
 - `enqueue` / `run_next` are the queue and ledger every other module goes through.
   They enforce a daily cap per model and pause everything when the CLI reports a
-  usage limit or a login problem, because these calls share the owner's own limits.
+  usage limit or a login problem, because these calls share the owner's own Claude limits.
   A model with a fallback (`tuning.LLM_FALLBACK`) is swapped for it before anything pauses.
 
 Model output is untrusted: `interpret` turns anything the CLI can print into

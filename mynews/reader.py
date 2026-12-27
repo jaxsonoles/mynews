@@ -1,7 +1,7 @@
 """Read an article inside the app, in one consistent layout.
 
-The article is fetched from its publisher when the owner opens it (or just ahead of
-time for the stories on Top), reduced to plain blocks of text, and cached for his
+The article is fetched from its publisher when the reader opens it (or just ahead of
+time for the stories on Top), reduced to plain blocks of text, and cached for their
 own reading. Three limits are deliberate:
 
 - It reads only what the publisher serves to anyone: no logins, no paywall

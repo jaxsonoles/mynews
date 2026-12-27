@@ -1,0 +1,59 @@
+# Profile seed: loaded into `profile_entries` on first run, then edited in the app.
+# This is a generic example. Replace the lines with your own before the first run, or
+# edit them later under Profile. Every key is optional; a missing list is just empty.
+
+mix:                      # share of attention between the two lanes
+  ai_tech: 0.6
+  world: 0.4
+
+interests:                # matched against stories for relevance
+  - new AI model releases and what they make possible
+  - developer tools, coding assistants and open-source libraries
+  - open data, public APIs and new platforms developers can build on
+  - web and mobile app development
+  - research papers on language models and evaluation
+  - startups, product launches and what people are building
+
+build_types:              # what kind of thing you would build; used by idea generation
+  - web apps
+  - mobile apps
+  - developer tools
+  - bots and automations
+
+world_focus:              # world news watched most closely for idea signals
+  - economy, jobs and the cost of living
+  - disasters, outages and the needs they create
+world_background:         # still collected, at half weight
+  - policy, law and regulation
+  - science, health and energy
+
+beneficiaries:            # who an idea should help
+  - everyday people dealing with a change in the news
+  - students and teachers
+  - small businesses, clubs and nonprofits
+  - developers and other builders
+
+impact:
+  definition: relevant to what is going on in the world right now
+  money: does not matter     # free and open-source ideas rank equally
+  project_size: small projects that can ship in a few weeks
+
+papers: some              # how many new arXiv papers to show
+
+mutes:                    # hidden unless impact is extreme
+  - celebrity gossip and entertainment news
+  - sports results, leagues, teams and players
+
+skills:                   # given to idea generation and the reviewer's "fit" score
+  - Python and FastAPI
+  - SQLite and Postgres
+  - TypeScript, React and Vite
+  - mobile apps with React Native
+  - deploying small services on a Linux server
+
+open_problems:            # standing questions; Learn shows the news that touches each one
+  - how small teams can run AI models cheaply and privately
+  - helping people make sense of fast-changing rules and deadlines
+  - making public data easier for non-experts to use
+
+anti_interests: []        # lowered rather than hidden; also filled from "less like this"

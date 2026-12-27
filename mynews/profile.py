@@ -1,4 +1,4 @@
-"""the owner's profile: editable lines of text that steer ranking and idea generation.
+"""The reader's profile: editable lines of text that steer ranking and idea generation.
 
 `profile.seed.yaml` is read once, into an empty table. After that the database is
 the profile. The model may add lines only as `status = 'suggested'`; nothing it
