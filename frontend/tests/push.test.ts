@@ -38,7 +38,7 @@ function worker() {
   const navigated: string[] = []
   const windows: { url: string; focus: () => Promise<void>; navigate: (u: string) => Promise<void> }[] = []
   const self = {
-    location: { origin: "https://homeserver.example.ts.net:8444" },
+    location: { origin: "https://your-server.example:8444" },
     addEventListener: (name: string, fn: (e: unknown) => void) => (listeners[name] = fn),
     registration: {
       showNotification: async (title: string, options: (typeof shown)[number]["options"]) =>
@@ -78,7 +78,7 @@ test("whatever arrives, a notification is shown and its link stays in the app", 
       assert.ok(typeof options.body === "string" && options.body.length > 0)
       const url = options.data.url
       assert.ok(url.startsWith("/") && !url.startsWith("//") && !url.includes("\\"))
-      assert.equal(new URL(url, "https://homeserver.example.ts.net:8444").origin, "https://homeserver.example.ts.net:8444")
+      assert.equal(new URL(url, "https://your-server.example:8444").origin, "https://your-server.example:8444")
     })
   )
 })
@@ -92,11 +92,11 @@ test("a push with no data still shows something", async () => {
 test("tapping opens the app at the story, never another site", async () => {
   const w = worker()
   await w.run("notificationclick", { notification: { close() {}, data: { url: "/#read/42" } } })
-  assert.deepEqual(w.opened, ["https://homeserver.example.ts.net:8444/#read/42"])
+  assert.deepEqual(w.opened, ["https://your-server.example:8444/#read/42"])
   for (const url of ["//evil.example/x", "/\t/evil.example/x", "/\n/evil.example", "/\\evil.example", "https://evil.example/", "javascript:alert(1)", 5]) {
     const v = worker()
     await v.run("notificationclick", { notification: { close() {}, data: { url } } })
-    assert.deepEqual(v.opened, ["https://homeserver.example.ts.net:8444/"])
+    assert.deepEqual(v.opened, ["https://your-server.example:8444/"])
   }
 })
 
@@ -104,12 +104,12 @@ test("tapping with the app already open moves that window instead of opening ano
   const w = worker()
   let focused = 0
   w.windows.push({
-    url: "https://homeserver.example.ts.net:8444/#top",
+    url: "https://your-server.example:8444/#top",
     focus: async () => void focused++,
     navigate: async (u: string) => void w.navigated.push(u),
   })
   await w.run("notificationclick", { notification: { close() {}, data: { url: "/#ideas" } } })
   assert.equal(focused, 1)
-  assert.deepEqual(w.navigated, ["https://homeserver.example.ts.net:8444/#ideas"])
+  assert.deepEqual(w.navigated, ["https://your-server.example:8444/#ideas"])
   assert.deepEqual(w.opened, [])
 })

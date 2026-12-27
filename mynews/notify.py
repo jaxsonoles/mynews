@@ -9,7 +9,7 @@ meanwhile goes out together as one notification.
 
 The phone's push service (Google's or Apple's) relays the message over the internet,
 so it arrives with the tailnet down. The payload is encrypted to the phone's own key
-(RFC 8291) before it leaves homeserver: the push service sees only ciphertext. The API
+(RFC 8291) before it leaves the server: the push service sees only ciphertext. The API
 never sends; it only records subscriptions and settings, and asks for a test.
 
 Headlines are written by strangers. They are plain text here, cut to length, and never
@@ -442,7 +442,7 @@ def _plan_system(conn: sqlite3.Connection, now: datetime) -> int:
     reason = brain.pause_reason(conn) if until else ""
     if until and reason.startswith(("login problem", "cannot run claude")):
         added += _add(conn, f"paused:{iso(until)}", "system", "Model calls are paused",
-                      "The claude CLI on homeserver needs you to log in again. The feed keeps "
+                      "The claude CLI on the server needs you to log in again. The feed keeps "
                       "working, without summaries or ideas, until you do.", "/#profile", now)
     down = iso(now - timedelta(hours=tuning.NOTIFY_SOURCE_DOWN_HOURS))
     # A source that has been down for longer than a few days is a known problem, not news.

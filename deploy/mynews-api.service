@@ -15,6 +15,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+# Change to wherever you cloned the repository.
 WorkingDirectory=%h/mynews
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 # Optional private settings, e.g. CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`.

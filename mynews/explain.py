@@ -1,6 +1,6 @@
 """Explainers for the concepts triage names: a Wikipedia summary and a video search link.
 
-No video API and no transcripts (docs/PLAN.md §12): the video link is a YouTube
+No video API and no transcripts: the video link is a YouTube
 search built from the concept's name. When Wikipedia has nothing, the card shows
 only the link — never a guess dressed up as an explanation.
 """

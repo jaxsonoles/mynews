@@ -1,7 +1,7 @@
 # systemd *user* unit: polls sources, embeds headlines, groups them into stories.
 # See mynews-api.service for install steps.
 #
-# A user unit, because later phases shell out to `claude`, which
+# A user unit, because the model calls shell out to `claude`, which
 # needs the OAuth credentials under $HOME.
 
 [Unit]
