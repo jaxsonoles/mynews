@@ -18,6 +18,7 @@ class Config:
     user_agent: str
     push_key: Path
     push_contact: str
+    allowed_hosts: tuple[str, ...] = ()
 
 
 def load() -> Config:
@@ -35,4 +36,8 @@ def load() -> Config:
         # each request, so a service can reach whoever runs this; set your own.
         push_key=Path(os.environ.get("MYNEWS_PUSH_KEY", data / "vapid.pem")),
         push_contact=os.environ.get("MYNEWS_PUSH_CONTACT", "mailto:mynews@example.com"),
+        # Names the app is reached under besides localhost, an IP address, a bare or .local
+        # name and *.ts.net, comma separated. Any other is refused (mynews/api.py, `guard`).
+        allowed_hosts=tuple(h.strip().lower() for h in os.environ.get("MYNEWS_ALLOWED_HOSTS", "").split(",")
+                            if h.strip()),
     )

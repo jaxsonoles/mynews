@@ -1,6 +1,7 @@
 """HTTP API and static frontend. No model calls. Its only outbound request is the
 reader fetching an article that was opened (mynews/reader.py)."""
 import asyncio
+import ipaddress
 import json
 import time
 from contextlib import asynccontextmanager
@@ -8,7 +9,7 @@ import re
 import sqlite3
 from pathlib import Path
 from typing import Iterator
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -204,6 +205,31 @@ def touch_ranking(conn: sqlite3.Connection) -> None:
                  "DO UPDATE SET value = excluded.value", (iso(utcnow()) + str(time.monotonic_ns()),))
 
 
+def own_host(host: str, allowed: tuple[str, ...]) -> bool:
+    """Whether a Host header names this server. An outside site can point its own name at this
+    machine (DNS rebinding) and then counts as the page's own server. It cannot do that with an
+    address, a name without a dot, .local or Tailscale's ts.net."""
+    try:
+        name = urlsplit(f"//{host}").hostname or ""
+    except ValueError:
+        return False
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return bool(name) and ("." not in name or name.endswith((".ts.net", ".local")) or name in allowed)
+
+
+def cross_site(request: Request) -> bool:
+    """Whether another site's page sent this. Browsers send some writes across sites without
+    asking first: a POST with no body, for one."""
+    site = request.headers.get("sec-fetch-site")
+    if site is not None:
+        return site not in ("same-origin", "none")
+    origin = request.headers.get("origin")   # browsers from before Sec-Fetch-Site
+    return origin is not None and origin.partition("://")[2].lower() != request.headers.get("host", "").lower()
+
+
 def create_app(cfg: Config | None = None) -> FastAPI:
     cfg = cfg or load()
     open_db(cfg.db_path).close()  # run migrations once, up front
@@ -219,8 +245,16 @@ def create_app(cfg: Config | None = None) -> FastAPI:
             app.state.fetcher = Fetcher(client)
             yield
 
+    async def guard(request: Request) -> None:
+        """There is no login, so a website the reader visits must not reach the API through
+        their browser."""
+        if not own_host(request.headers.get("host", ""), cfg.allowed_hosts):
+            raise HTTPException(403, "unknown host name: add it to MYNEWS_ALLOWED_HOSTS")
+        if request.method not in ("GET", "HEAD") and cross_site(request):
+            raise HTTPException(403, "cross-site requests are not allowed")
+
     app = FastAPI(title="MyNews", docs_url="/api/docs", openapi_url="/api/openapi.json",
-                  lifespan=lifespan)
+                  lifespan=lifespan, dependencies=[Depends(guard)])
 
     def db() -> Iterator[sqlite3.Connection]:
         conn = connect(cfg.db_path)
