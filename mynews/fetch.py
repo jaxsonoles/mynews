@@ -65,6 +65,28 @@ async def _resolve(host: str) -> list[str]:
     return sorted({info[4][0] for info in infos})
 
 
+class NotPublic(Exception):
+    """A connection opened for a `public_only` fetch reached an address that is not public."""
+
+
+def _check_peer(stream) -> None:
+    peer = stream.get_extra_info("server_addr")
+    if not peer or not public_address("peer", [str(peer[0])]):
+        raise NotPublic
+
+
+async def _check_connected(event: str, info: dict) -> None:
+    """httpcore trace hook. The client looks the host up again after `public_address` has
+    passed it, and a hostile name can answer differently the second time. So the address
+    really connected to is checked too, before anything is sent."""
+    if event == "connection.connect_tcp.complete":
+        try:
+            _check_peer(info["return_value"])
+        except NotPublic:
+            await info["return_value"].aclose()
+            raise
+
+
 class Fetcher:
     def __init__(self, client: httpx.AsyncClient, rng: random.Random | None = None,
                  resolve=_resolve) -> None:
@@ -103,7 +125,10 @@ class Fetcher:
             host = parts.hostname or ""
             if parts.scheme not in ("http", "https") or not public_address(host, await self._resolve(host)):
                 return FetchResult("refused: not a public address")
-            res = await self._read(url, headers, None, None, follow=False)
+            try:
+                res = await self._read(url, headers, None, None, follow=False)
+            except NotPublic:
+                return FetchResult("refused: not a public address")
             if not res.status.startswith("redirect "):
                 return res
             url = res.status[len("redirect "):]
@@ -111,7 +136,11 @@ class Fetcher:
 
     async def _read(self, url: str, headers: dict, etag: str | None, last_modified: str | None,
                     follow: bool) -> FetchResult:
-        async with self._client.stream("GET", url, headers=headers, follow_redirects=follow) as r:
+        extensions = {} if follow else {"trace": _check_connected}
+        async with self._client.stream("GET", url, headers=headers, follow_redirects=follow,
+                                       extensions=extensions) as r:
+            if not follow and "network_stream" in r.extensions:
+                _check_peer(r.extensions["network_stream"])   # a connection kept open from before
             if r.status_code == 304:
                 return FetchResult("not modified", etag=etag, last_modified=last_modified)
             if not follow and r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):

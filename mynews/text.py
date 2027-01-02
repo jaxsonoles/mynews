@@ -97,7 +97,10 @@ def clean_text(s: str | None, limit: int | None = None) -> str:
     """Strip markup and collapse whitespace. Output is plain text, never HTML."""
     if not s:
         return ""
-    out = _SPACE.sub(" ", html.unescape(_TAG.sub(" ", s))).strip()
+    # A "<" after the last ">" opens no tag. Looking for its end at each one took minutes
+    # on a page with a million of them, with the whole process waiting.
+    end = s.rfind(">") + 1
+    out = _SPACE.sub(" ", html.unescape(_TAG.sub(" ", s[:end]) + s[end:])).strip()
     if limit is not None and len(out) > limit:
         out = out[:limit].rstrip() + "…"
     return out

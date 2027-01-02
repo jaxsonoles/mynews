@@ -1,4 +1,5 @@
 """URL canonicalisation and title normalisation, stated as algebraic laws."""
+import time
 from urllib.parse import urlencode
 
 from hypothesis import given
@@ -162,3 +163,11 @@ def test_is_web_url_examples():
     assert is_web_url("https://ex.com/a") and is_web_url(" HTTP://EX.com ")
     for bad in ("javascript:alert(1)", "data:text/html,x", "//ex.com", "https://", None, 7, ""):
         assert not is_web_url(bad)
+
+
+def test_clean_text_takes_linear_time_on_unclosed_tags():
+    """An article page may carry a million "&lt;". Rescanning to the end at each one held the
+    whole process for minutes."""
+    started = time.monotonic()
+    assert clean_text("a <b>c</b> " + "<" * 300_000) == "a c " + "<" * 300_000
+    assert time.monotonic() - started < 5

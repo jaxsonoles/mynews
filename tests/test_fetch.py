@@ -193,3 +193,45 @@ def test_a_non_web_redirect_target_is_refused(monkeypatch):
     res, _ = public_fetch(lambda req: httpx.Response(302, headers={"location": "file:///etc/passwd"}),
                           {"news.example": ["93.184.216.34"]}, monkeypatch)
     assert res.status == "refused: not a public address"
+
+
+@pytest.fixture
+def loopback_server():
+    """A real HTTP server on 127.0.0.1 that records the requests it receives."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    hits = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", "6")
+            self.end_headers()
+            self.wfile.write(b"secret")
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://localhost:{server.server_address[1]}/admin", hits
+    server.shutdown()
+    server.server_close()
+
+
+def test_a_host_that_changes_its_address_after_the_check_is_refused_before_the_request(monkeypatch, loopback_server):
+    """DNS rebinding: the check is told a public address, the connection then gets 127.0.0.1."""
+    url, hits = loopback_server
+    monkeypatch.setattr(tuning, "HOST_JITTER_SECONDS", (0.0, 0.0))
+
+    async def go(**kw):
+        async def resolve(host):
+            return ["93.184.216.34"]
+        async with httpx.AsyncClient() as client:
+            return await Fetcher(client, random.Random(0), resolve).get(url, **kw)
+
+    res = asyncio.run(go(public_only=True))
+    assert res.status == "refused: not a public address" and res.body is None and hits == []
+    assert asyncio.run(go()).body == b"secret" and hits == ["/admin"]   # a configured source may be local
