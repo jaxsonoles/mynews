@@ -183,8 +183,11 @@ idea_like = st.fixed_dictionaries({
     "queries": st.one_of(st.lists(st.text(max_size=120), max_size=9), st.none()),
     "why_now": st.one_of(st.text(max_size=700), st.none()),
 }, optional={"chain": junk, "build": junk, "twist": junk})
+# An idea is only stored next to IDEA_MIN_DRAFTS rated drafts, which random lists hardly ever reach.
+rated_drafts = st.lists(st.fixed_dictionaries({"obviousness": st.integers(30, 100)}),
+                        min_size=tuning.IDEA_MIN_DRAFTS, max_size=16)
 gen_reply = st.fixed_dictionaries({
-    "drafts": st.one_of(st.lists(st.fixed_dictionaries({"obviousness": st.one_of(st.integers(-5, 120), st.none())}),
+    "drafts": st.one_of(rated_drafts, st.lists(st.fixed_dictionaries({"obviousness": st.one_of(st.integers(-5, 120), st.none())}),
                                  max_size=16), junk),
     "ideas": st.one_of(st.lists(st.one_of(idea_like, junk), max_size=14), junk)})
 
@@ -207,7 +210,7 @@ def test_the_generation_fuzz_reaches_the_storing_path():
     """Guards the fuzz test above: its strategy must be able to produce an idea that is stored."""
     from hypothesis import find, settings
     assert find(gen_reply, lambda d: len(generate(world(), d, "need")) >= 1,
-                settings=settings(max_examples=10_000, deadline=None))
+                settings=settings(max_examples=2000, deadline=None))
 
 
 def test_an_idea_needs_real_stories_behind_it():
