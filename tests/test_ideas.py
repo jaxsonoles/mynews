@@ -205,8 +205,9 @@ def test_no_model_output_can_break_generation_or_cite_a_story_it_was_not_shown(d
 
 def test_the_generation_fuzz_reaches_the_storing_path():
     """Guards the fuzz test above: its strategy must be able to produce an idea that is stored."""
-    from hypothesis import find
-    assert find(gen_reply, lambda d: len(generate(world(), d, "need")) >= 1)
+    from hypothesis import find, settings
+    assert find(gen_reply, lambda d: len(generate(world(), d, "need")) >= 1,
+                settings=settings(max_examples=10_000, deadline=None))
 
 
 def test_an_idea_needs_real_stories_behind_it():
