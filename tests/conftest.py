@@ -8,16 +8,23 @@ import numpy as np
 import pytest
 from hypothesis import settings
 
-from mynews import tuning
-from mynews.db import open_db
-from mynews.sources import Source
+from mynews import timeutil
+
+NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=UTC)
+
+# The fixtures are dated around NOW, and old stories drop out of the app. So its clock starts
+# there too, before the other modules import it; otherwise the suite fails a few weeks later.
+_BEHIND = datetime.now(UTC) - NOW
+timeutil.now = lambda: (datetime.now(UTC) - _BEHIND).replace(microsecond=0)
+
+from mynews import tuning  # noqa: E402
+from mynews.db import open_db  # noqa: E402
+from mynews.sources import Source  # noqa: E402
 
 settings.register_profile("default", deadline=None, max_examples=100)
 settings.register_profile("fast", deadline=None, max_examples=25)
 settings.register_profile("thorough", deadline=None, max_examples=2000)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
-
-NOW = datetime(2026, 12, 15, 12, 0, 0, tzinfo=UTC)
 
 
 class FakeEmbedder:
